@@ -9,16 +9,24 @@ Public Sub InstallPortfolioTools()
     On Error GoTo Failed
     Application.ScreenUpdating = False
 
+    InstallStep = "SetupEntrySheet"
     SetupEntrySheet
+    InstallStep = "SetupQuotesSheet"
     SetupQuotesSheet
+    InstallStep = "SetupDataSheet"
     SetupDataSheet
+    InstallStep = "SetupAnalysisSheet"
     SetupAnalysisSheet
     Application.Calculate
+    InstallStep = "BuildDashboard"
     BuildDashboard
+    InstallStep = "BuildDividendsSheet"
     BuildDividendsSheet
     Application.StatusBar = "Pobieranie dywidend z Yahoo..."
+    InstallStep = "SyncDividends"
     SyncDividends True
     Application.StatusBar = False
+    InstallStep = "SetupButtons"
     SetupButtons
 
     Application.Calculate
@@ -37,7 +45,10 @@ Public Sub InstallPortfolioTools()
 
 Failed:
     Application.ScreenUpdating = True
-    MsgBox "Instalacja przerwana: " & Err.Description, vbExclamation, "Portfel inwestycyjny"
+    Application.EnableEvents = True
+    Application.StatusBar = False
+    MsgBox "Instalacja przerwana w kroku " & InstallStep & ":" & vbCrLf & vbCrLf & Err.Description & vbCrLf & vbCrLf & _
+           "Zrób zrzut tego okna i wyœlij.", vbExclamation, "Portfel inwestycyjny"
 End Sub
 
 Public Sub SetupButtons(Optional ByVal fromCode As Boolean = False)
@@ -167,8 +178,8 @@ Public Sub SetupAnalysisSheet(Optional ByVal fromCode As Boolean = False)
         .Range("D5:D6").Font.Color = C_MUTED
         .Range("D6").Value = "waluta notowañ benchmarku (PLN, EUR, USD, GBP)"
         .Range("B7").Value = "Historia od / do"
-        .Range("C7").Formula2 = "=IFERROR(MIN(HistoriaPortfela[Data]),"""")"
-        .Range("D7").Formula2 = "=IFERROR(MAX(HistoriaPortfela[Data]),"""")"
+        SetF2 .Range("C7"), "=IFERROR(MIN(HistoriaPortfela[Data]),"""")"
+        SetF2 .Range("D7"), "=IFERROR(MAX(HistoriaPortfela[Data]),"""")"
         .Range("C7:D7").NumberFormat = "dd.mm.yyyy"
         .Range("C7:D7").HorizontalAlignment = xlLeft
         .Range("B4:B7").Font.Bold = True
@@ -181,9 +192,9 @@ Public Sub SetupAnalysisSheet(Optional ByVal fromCode As Boolean = False)
 
         ' Ceny benchmarku i kursy walut (ukryte kolumny AA:AE)
         .Range("AA4").Value = "Benchmark: data, cena"
-        .Range("AA5").Formula2 = "=IFERROR(STOCKHISTORY($C$5,INT(MIN(HistoriaPortfela[Data]))-10,TODAY(),0,0,0,1),""brak"")"
+        SetF2 .Range("AA5"), "=IFERROR(STOCKHISTORY($C$5,INT(MIN(HistoriaPortfela[Data]))-10,TODAY(),0,0,0,1),""brak"")"
         .Range("AD4").Value = "Kurs waluty: data, kurs"
-        .Range("AD5").Formula2 = "=IF($C$6=""PLN"",""PLN"",IFERROR(STOCKHISTORY($C$6&""/PLN"",INT(MIN(HistoriaPortfela[Data]))-10,TODAY(),0,0,0,1),""brak""))"
+        SetF2 .Range("AD5"), "=IF($C$6=""PLN"",""PLN"",IFERROR(STOCKHISTORY($C$6&""/PLN"",INT(MIN(HistoriaPortfela[Data]))-10,TODAY(),0,0,0,1),""brak""))"
     End With
 
     ' Kolumny obliczeniowe w tabeli historii (wymagaj¹ arkusza Analiza).
@@ -204,12 +215,12 @@ Public Sub SetupAnalysisSheet(Optional ByVal fromCode As Boolean = False)
             .VerticalAlignment = xlCenter
         End With
         .Rows(9).RowHeight = 28
-        .Range("B10").Formula2 = "=IFERROR(INDEX(HistoriaPortfela[Wartoœæ portfela],ROWS(HistoriaPortfela[Wartoœæ portfela])),"""")"
-        .Range("C10").Formula2 = "=IFERROR(INDEX(HistoriaPortfela[Stopa portfela],ROWS(HistoriaPortfela[Stopa portfela])),"""")"
-        .Range("D10").Formula2 = "=IFERROR(INDEX(HistoriaPortfela[Stopa benchmarku],ROWS(HistoriaPortfela[Stopa benchmarku])),"""")"
-        .Range("E10").Formula2 = "=IFERROR(C10-D10,"""")"
-        .Range("F10").Formula2 = "=IFERROR(INDEX(HistoriaPortfela[Wartoœæ w benchmarku],ROWS(HistoriaPortfela[Wartoœæ w benchmarku])),"""")"
-        .Range("G10").Formula2 = "=IFERROR(B10-F10,"""")"
+        SetF2 .Range("B10"), "=IFERROR(INDEX(HistoriaPortfela[Wartoœæ portfela],ROWS(HistoriaPortfela[Wartoœæ portfela])),"""")"
+        SetF2 .Range("C10"), "=IFERROR(INDEX(HistoriaPortfela[Stopa portfela],ROWS(HistoriaPortfela[Stopa portfela])),"""")"
+        SetF2 .Range("D10"), "=IFERROR(INDEX(HistoriaPortfela[Stopa benchmarku],ROWS(HistoriaPortfela[Stopa benchmarku])),"""")"
+        SetF2 .Range("E10"), "=IFERROR(C10-D10,"""")"
+        SetF2 .Range("F10"), "=IFERROR(INDEX(HistoriaPortfela[Wartoœæ w benchmarku],ROWS(HistoriaPortfela[Wartoœæ w benchmarku])),"""")"
+        SetF2 .Range("G10"), "=IFERROR(B10-F10,"""")"
         With .Range("B10:G10")
             .Font.Size = 15
             .Font.Bold = True
@@ -234,7 +245,7 @@ Public Sub SetupAnalysisSheet(Optional ByVal fromCode As Boolean = False)
             .VerticalAlignment = xlCenter
         End With
         .Rows(34).RowHeight = 30
-        .Range("B35").Formula2 = PeriodTableFormula()
+        SetF2 .Range("B35"), PeriodTableFormula()
         .Range("B35:H2000").Interior.Color = C_PANEL
         .Range("B35:H2000").Borders(xlInsideHorizontal).Color = C_ROWLINE
         With .Range("F35:H2000")
@@ -309,7 +320,7 @@ Public Function SetupHistoryColumns() As ListObject
     If lo.ListRows.Count > 0 Then
         For i = LBound(specs) To UBound(specs)
             With lo.ListColumns(CStr(specs(i)(0))).DataBodyRange
-                .Formula2 = CStr(specs(i)(1))
+                SetF2 .Cells, CStr(specs(i)(1))
                 .NumberFormat = CStr(specs(i)(2))
             End With
         Next i
@@ -356,7 +367,7 @@ Private Sub ResetDataArea(ByVal wsD As Worksheet)
         End If
     Next i
 
-    wsD.Range(wsD.Cells(1, 13), wsD.Cells(wsD.Rows.Count, 200)).Clear
+    wsD.Range("M1:DZ5000").Clear
 
     For i = 1 To 3
         If Not IsEmpty(keep(i)) And Not IsError(keep(i)) Then wsD.Cells(29 + i, "AB").Value = keep(i)
@@ -557,25 +568,25 @@ Public Sub SetupDataSheet(Optional ByVal fromCode As Boolean = False)
     ' Sk³ad portfela: klasy (wiersze 2-4) i waluty (wiersze 7-10).
     wsD.Range("AD1:AF1").Value = Array("Klasa / waluta", "Wartoœæ (PLN)", "Udzia³")
     wsD.Range("AD2:AD4").Value = Application.WorksheetFunction.Transpose(Array("Akcje", "ETF-y", "Gotówka"))
-    wsD.Range("AE2").Formula2 = "=SUMIF(Pozycje!$A$5:$A$500,AD2,Pozycje!$G$5:$G$500)"
-    wsD.Range("AE3").Formula2 = "=SUMIF(Pozycje!$A$5:$A$500,AD3,Pozycje!$G$5:$G$500)"
-    wsD.Range("AE4").Formula2 = "=AB6"
+    SetF2 wsD.Range("AE2"), "=SUMIF(Pozycje!$A$5:$A$500,AD2,Pozycje!$G$5:$G$500)"
+    SetF2 wsD.Range("AE3"), "=SUMIF(Pozycje!$A$5:$A$500,AD3,Pozycje!$G$5:$G$500)"
+    SetF2 wsD.Range("AE4"), "=AB6"
     wsD.Range("AD6").Value = "Waluta notowania (gotówka jako PLN)"
     wsD.Range("AD7:AD10").Value = Application.WorksheetFunction.Transpose(Array("PLN", "USD", "EUR", "GBP"))
     For i = 7 To 10
-        wsD.Cells(i, "AE").Formula2 = "=SUMIF(Notowania!$F$7:$F$502,AD" & i & ",Notowania!$H$7:$H$502)" & IIf(i = 7, "+AB6", "")
+        SetF2 wsD.Cells(i, "AE"), "=SUMIF(Notowania!$F$7:$F$502,AD" & i & ",Notowania!$H$7:$H$502)" & IIf(i = 7, "+AB6", "")
     Next i
     For i = 2 To 10
-        If i <> 5 And i <> 6 Then wsD.Cells(i, "AF").Formula2 = "=IFERROR(AE" & i & "/$AB$2,0)"
+        If i <> 5 And i <> 6 Then SetF2 wsD.Cells(i, "AF"), "=IFERROR(AE" & i & "/$AB$2,0)"
     Next i
     wsD.Range("AE2:AE10").NumberFormat = "#,##0.00 ""z³"""
     wsD.Range("AF2:AF10").NumberFormat = "0.0%"
 
     ' Zysk/strata ka¿dej pozycji, posortowane (dla wykresu s³upkowego).
     wsD.Range("AH1:AK1").Value = Array("Pozycja", "Zysk / strata (PLN)", "Zwrot", "Etykieta wykresu")
-    wsD.Range("AH2").Formula2 = "=LET(nazwy,Pozycje!$B$5:$B$500,zyski,Pozycje!$H$5:$H$500,zwroty,Pozycje!$I$5:$I$500," & _
+    SetF2 wsD.Range("AH2"), "=LET(nazwy,Pozycje!$B$5:$B$500,zyski,Pozycje!$H$5:$H$500,zwroty,Pozycje!$I$5:$I$500," & _
         "maska,(nazwy<>"""")*ISNUMBER(zyski),IF(SUM(maska)=0,"""",SORTBY(HSTACK(FILTER(nazwy,maska),FILTER(zyski,maska),FILTER(zwroty,maska)),FILTER(zyski,maska),-1)))"
-    wsD.Range("AK2").Formula2 = "=IFERROR(INDEX(AH2#,0,1)&""  (""&IF(INDEX(AH2#,0,3)>0,""+"","""")&FIXED(INDEX(AH2#,0,3)*100,1)&""%)"",INDEX(AH2#,0,1))"
+    SetF2 wsD.Range("AK2"), "=IFERROR(INDEX(AH2#,0,1)&""  (""&IF(INDEX(AH2#,0,3)>0,""+"","""")&FIXED(INDEX(AH2#,0,3)*100,1)&""%)"",INDEX(AH2#,0,1))"
     wsD.Range("AI2:AI500").NumberFormat = "#,##0.00"
     wsD.Range("AJ2:AJ500").NumberFormat = "0.0%"
 
@@ -583,7 +594,7 @@ Public Sub SetupDataSheet(Optional ByVal fromCode As Boolean = False)
     ' Kolumny: data, spó³ka, kwota, podatek, netto, Ÿród³o - najnowsze na górze.
     SetupDividendTables wsD
     wsD.Range("AP1:AU1").Value = Array("Data", "Spó³ka", "Kwota", "Podatek", "Netto", "ród³o")
-    wsD.Range("AP2").Formula2 = "=LET(daty,Transakcje!$A$30:$A$500,nazwy,Transakcje!$B$30:$B$500,typy,Transakcje!$C$30:$C$500," & _
+    SetF2 wsD.Range("AP2"), "=LET(daty,Transakcje!$A$30:$A$500,nazwy,Transakcje!$B$30:$B$500,typy,Transakcje!$C$30:$C$500," & _
         "kwoty,Transakcje!$E$30:$E$500,podatki,Transakcje!$F$30:$F$500,kontrola,Transakcje!$L$30:$L$500," & _
         "maskaR,(typy=""Dywidenda"")*(kontrola=""OK"")*ISNUMBER(daty),podatkiN,IF(ISNUMBER(podatki),podatki,0)," & _
         "tDaty,IFERROR(" & DIV_HISTORY_TABLE & "[Data],""""),tNazwy,IFERROR(" & DIV_HISTORY_TABLE & "[Spó³ka],"""")," & _
@@ -599,9 +610,9 @@ Public Sub SetupDataSheet(Optional ByVal fromCode As Boolean = False)
     ' Dywidendy w ostatnich 24 miesi¹cach (dla wykresu).
     wsD.Range("AW1:AY1").Value = Array("Miesi¹c", "Dywidendy netto", "Etykieta")
     For i = 2 To 25
-        wsD.Cells(i, "AW").Formula2 = "=EDATE(DATE(YEAR(TODAY()),MONTH(TODAY()),1)," & (i - 25) & ")"
-        wsD.Cells(i, "AX").Formula2 = "=IFERROR(SUMPRODUCT((INDEX($AP$2#,0,1)>=AW" & i & ")*(INDEX($AP$2#,0,1)<EDATE(AW" & i & ",1))*INDEX($AP$2#,0,5)),0)"
-        wsD.Cells(i, "AY").Formula2 = "=RIGHT(""0""&MONTH(AW" & i & "),2)&"".""&RIGHT(YEAR(AW" & i & "),2)"
+        SetF2 wsD.Cells(i, "AW"), "=EDATE(DATE(YEAR(TODAY()),MONTH(TODAY()),1)," & (i - 25) & ")"
+        SetF2 wsD.Cells(i, "AX"), "=IFERROR(SUMPRODUCT((INDEX($AP$2#,0,1)>=AW" & i & ")*(INDEX($AP$2#,0,1)<EDATE(AW" & i & ",1))*INDEX($AP$2#,0,5)),0)"
+        SetF2 wsD.Cells(i, "AY"), "=RIGHT(""0""&MONTH(AW" & i & "),2)&"".""&RIGHT(YEAR(AW" & i & "),2)"
     Next i
     wsD.Range("AW2:AW25").NumberFormat = "mm.yyyy"
 
@@ -611,7 +622,7 @@ Public Sub SetupDataSheet(Optional ByVal fromCode As Boolean = False)
 
     ' Formu³y AB wpisywane na koñcu (korzystaj¹ z AH2#).
     For Each spec In specs
-        wsD.Cells(spec(0), "AB").Formula2 = spec(2)
+        SetF2 wsD.Cells(spec(0), "AB"), spec(2)
     Next spec
 
     wsD.Columns("AA").ColumnWidth = 30
@@ -994,7 +1005,7 @@ Public Sub BuildDashboard(Optional ByVal fromCode As Boolean = False)
         .Font.Bold = True
     End With
     ws.Rows(tblRow).RowHeight = 24
-    ws.Cells(tblRow, "C").Formula2 = "=IFERROR(IF(ISNUMBER(H" & dataRow & "),ROWS(B" & dataRow & "#)&"" z ""&" & DATA_SHEET & "!$AB$15&"" pozycji"",""0 pozycji""),"""")"
+    SetF2 ws.Cells(tblRow, "C"), "=IFERROR(IF(ISNUMBER(H" & dataRow & "),ROWS(B" & dataRow & "#)&"" z ""&" & DATA_SHEET & "!$AB$15&"" pozycji"",""0 pozycji""),"""")"
     ws.Cells(tblRow, "C").Font.Color = C_MUTED
 
     ws.Cells(ctrlRow, "B").Value = "Wszystkie"
@@ -1040,7 +1051,7 @@ Public Sub BuildDashboard(Optional ByVal fromCode As Boolean = False)
             "IF(SUM(maska)=0,""Brak pozycji dla wybranego filtra""," & _
             "SORTBY(FILTER(HSTACK(nazwy,krotki,grupy,liczby,ceny,koszty,wartosci,zyski,zwroty,udzialy,dywTxt),maska)," & _
             "FILTER(IF(ISNUMBER(wartosci),wartosci,0),maska),-1)))"
-    ws.Cells(dataRow, "B").Formula2 = spill
+    SetF2 ws.Cells(dataRow, "B"), spill
 
     With ws.Range(ws.Cells(dataRow, "B"), ws.Cells(lastRow, "L"))
         .Interior.Color = C_PANEL

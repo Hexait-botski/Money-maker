@@ -3,6 +3,7 @@ Option Explicit
 
 Public Const YAHOO_QUOTE_ROOT As String = "https://query1.finance.yahoo.com/v8/finance/chart/"
 Public YahooQuoteLastError As String
+Public InstallStep As String
 
 #If VBA7 Then
 Public Declare PtrSafe Sub Sleep Lib "kernel32" (ByVal dwMilliseconds As Long)
@@ -362,3 +363,16 @@ Public Function NumVal(ByVal v As Variant) As Double
         NumVal = Val(Replace(Replace(CStr(v), " ", ""), ",", "."))
     End If
 End Function
+
+' Wpisuje formu³ê (Formula2); przy b³êdzie podaje komórkê i pocz¹tek formu³y.
+Public Sub SetF2(ByVal target As Range, ByVal f As String)
+    Dim desc As String
+    On Error GoTo Bad
+    target.Formula2 = f
+    Exit Sub
+Bad:
+    desc = Err.Description
+    On Error GoTo 0
+    Err.Raise vbObjectError + 513, "SetF2", desc & vbCrLf & vbCrLf & "Komórka: " & target.Worksheet.Name & "!" & _
+              target.Address(False, False) & vbCrLf & "Formu³a: " & Left$(f, 400)
+End Sub

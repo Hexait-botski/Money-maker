@@ -82,12 +82,12 @@ Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
         For i = 0 To 5
             .Cells(4, 2 + i).Value = labels(i)
         Next i
-        .Range("B5").Formula2 = "=" & DATA_SHEET & "!$AB$28"
-        .Range("C5").Formula2 = "=" & DATA_SHEET & "!$AB$29"
-        .Range("D5").Formula2 = "=" & DATA_SHEET & "!$AB$24"
-        .Range("E5").Formula2 = "=" & DATA_SHEET & "!$AB$20"
-        .Range("F5").Formula2 = "=" & DATA_SHEET & "!$AB$22"
-        .Range("G5").Formula2 = "=" & DATA_SHEET & "!$AB$21"
+        SetF2 .Range("B5"), "=" & DATA_SHEET & "!$AB$28"
+        SetF2 .Range("C5"), "=" & DATA_SHEET & "!$AB$29"
+        SetF2 .Range("D5"), "=" & DATA_SHEET & "!$AB$24"
+        SetF2 .Range("E5"), "=" & DATA_SHEET & "!$AB$20"
+        SetF2 .Range("F5"), "=" & DATA_SHEET & "!$AB$22"
+        SetF2 .Range("G5"), "=" & DATA_SHEET & "!$AB$21"
         With .Range("B4:G4")
             .Font.Size = 9
             .Font.Color = C_MUTED
@@ -139,7 +139,7 @@ Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
     ws.Range(ws.Cells(compRow, "B"), ws.Cells(compRow, "J")).Value = Array("Spó³ka / ETF", "Dywidenda", "Prognoza 12 mies. (PLN)", _
         "Stopa dywidendy", "Stopa od kosztu", "Otrzymane w 12 mies.", "Otrzymane ³¹cznie", "Ostatnia dywidenda (ex)", "Liczba wyp³at")
     StyleTableHeader ws.Range(ws.Cells(compRow, "B"), ws.Cells(compRow, "J"))
-    ws.Cells(compRow + 1, "B").Formula2 = "=LET(nazwy,Pozycje!$B$5:$B$500,statusy,Pozycje!$C$5:$C$500,koszty,Pozycje!$F$5:$F$500," & _
+    SetF2 ws.Cells(compRow + 1, "B"), "=LET(nazwy,Pozycje!$B$5:$B$500,statusy,Pozycje!$C$5:$C$500,koszty,Pozycje!$F$5:$F$500," & _
         "fNazwy," & DIV_FORECAST_TABLE & "[Spó³ka],fPrognozy," & DIV_FORECAST_TABLE & "[Prognoza 12 mies. netto (PLN)]," & _
         "fStopy," & DIV_FORECAST_TABLE & "[Stopa dywidendy],fOstatnie," & DIV_FORECAST_TABLE & "[Ostatnia dywidenda]," & _
         "prognoza,IFERROR(XLOOKUP(nazwy,fNazwy,fPrognozy,0),0),stopa,IFERROR(XLOOKUP(nazwy,fNazwy,fStopy,0),0)," & _
@@ -168,7 +168,7 @@ Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
     ws.Cells(histRow - 1, "B").Font.Bold = True
     ws.Range(ws.Cells(histRow, "B"), ws.Cells(histRow, "G")).Value = Array("Data", "Spó³ka / ETF", "Brutto", "Podatek u Ÿród³a", "Netto", "ród³o")
     StyleTableHeader ws.Range(ws.Cells(histRow, "B"), ws.Cells(histRow, "G"))
-    ws.Cells(histRow + 1, "B").Formula2 = "=IFERROR(IF(INDEX(" & DATA_SHEET & "!$AP$2#,1,1)="""",""Brak dywidend - pojawi¹ siê po pierwszym pobraniu z Yahoo (przycisk POBIERZ DYWIDENDY)."", " & _
+    SetF2 ws.Cells(histRow + 1, "B"), "=IFERROR(IF(INDEX(" & DATA_SHEET & "!$AP$2#,1,1)="""",""Brak dywidend - pojawi¹ siê po pierwszym pobraniu z Yahoo (przycisk POBIERZ DYWIDENDY)."", " & _
         DATA_SHEET & "!$AP$2#),""Brak zapisanych dywidend."")"
     StyleTableBody ws.Range(ws.Cells(histRow + 1, "B"), ws.Cells(histRow + 200, "G"))
     ws.Range(ws.Cells(histRow + 1, "G"), ws.Cells(histRow + 200, "G")).HorizontalAlignment = xlLeft
@@ -260,13 +260,13 @@ Public Sub BuildBelkaPanel(ByVal ws As Worksheet, ByVal taxYear As Variant, ByVa
         .Range("M6").HorizontalAlignment = xlRight
 
         .Range("L8").Value = "Zrealizowany wynik ze sprzeda¿y"
-        .Range("M8").Formula2 = "=IFERROR(LET(rokP,$M$6,daty,Transakcje!$A$30:$A$500,typy,Transakcje!$C$30:$C$500,wyniki,Transakcje!$I$30:$I$500," & _
+        SetF2 .Range("M8"), "=IFERROR(LET(rokP,$M$6,daty,Transakcje!$A$30:$A$500,typy,Transakcje!$C$30:$C$500,wyniki,Transakcje!$I$30:$I$500," & _
             "SUM(IF((typy=""Sprzeda¿"")*ISNUMBER(daty)*ISNUMBER(wyniki),IF(YEAR(daty)=rokP,wyniki,0),0))),0)" & _
             "+IFERROR(SUMPRODUCT((YEAR(" & REALIZED_TABLE & "[Data])=$M$6)*" & REALIZED_TABLE & "[Wynik (PLN)]),0)"
         .Range("L9").Value = "Podatek od sprzeda¿y (19%)"
-        .Range("M9").Formula2 = "=MAX(0,M8)*0.19"
+        SetF2 .Range("M9"), "=MAX(0,M8)*0.19"
         .Range("L10").Value = "Dop³ata od dywidend zagranicznych"
-        .Range("M10").Formula2 = "=IFERROR(LET(rokP,$M$6,dDaty,INDEX(" & DATA_SHEET & "!$AP$2#,0,1),dNazwy,INDEX(" & DATA_SHEET & "!$AP$2#,0,2)," & _
+        SetF2 .Range("M10"), "=IFERROR(LET(rokP,$M$6,dDaty,INDEX(" & DATA_SHEET & "!$AP$2#,0,1),dNazwy,INDEX(" & DATA_SHEET & "!$AP$2#,0,2)," & _
             "dKwoty,INDEX(" & DATA_SHEET & "!$AP$2#,0,3),dPodatki,INDEX(" & DATA_SHEET & "!$AP$2#,0,4),dNetto,INDEX(" & DATA_SHEET & "!$AP$2#,0,5)," & _
             "dZrodla,INDEX(" & DATA_SHEET & "!$AP$2#,0,6)," & _
             "waluty,XLOOKUP(dNazwy,Notowania!$A$7:$A$502,Notowania!$F$7:$F$502,""PLN"")," & _
@@ -276,7 +276,7 @@ Public Sub BuildBelkaPanel(ByVal ws As Worksheet, ByVal taxYear As Variant, ByVa
             "zwolnione,ISNUMBER(SEARCH(""IKE"",dZrodla))," & _
             "doplata,IF((YEAR(dDaty)=rokP)*NOT(zwolnione),IF(0.19*brutto-pobrany>0,0.19*brutto-pobrany,0),0),SUM(doplata)),0)"
         .Range("L11").Value = "Razem do zap³aty (szacunek)"
-        .Range("M11").Formula2 = "=M9+M10"
+        SetF2 .Range("M11"), "=M9+M10"
         .Range("L11:M11").Font.Bold = True
         .Range("M8:M11").NumberFormat = "#,##0.00 ""z³"";-#,##0.00 ""z³"""
         .Range("L8:M11").Borders(xlInsideHorizontal).Color = C_ROWLINE
