@@ -298,18 +298,19 @@ Public Function SetupHistoryColumns() As ListObject
     Next i
 
     firstRow = "ROW()=ROW(HistoriaPortfela[#Headers])+1"
+    ' Bez odwo³añ kolumny do samej siebie (OFFSET na w³asnej komórce Excel traktuje
+    ' jak odwo³anie cykliczne) - wartoœci narastaj¹ce liczone od pierwszego wiersza.
     specs = Array( _
         Array("Przep³yw", "=IF(" & firstRow & ",0,[@[Wp³aty netto]]-OFFSET([@[Wp³aty netto]],-1,0))", "#,##0.00"), _
         Array("Zwrot okresu", "=IF(" & firstRow & ",0,IFERROR([@[Wartoœæ portfela]]/(OFFSET([@[Wartoœæ portfela]],-1,0)+[@Przep³yw])-1,0))", "0.00%"), _
-        Array("Indeks portfela", "=IF(" & firstRow & ",1,OFFSET([@[Indeks portfela]],-1,0)*(1+[@[Zwrot okresu]]))", "0.0000"), _
+        Array("Indeks portfela", "=PRODUCT(1+INDEX([Zwrot okresu],1):[@[Zwrot okresu]])", "0.0000"), _
         Array("Stopa portfela", "=[@[Indeks portfela]]-1", "0.00%"), _
         Array("Cena benchmarku (PLN)", "=IFERROR(XLOOKUP(INT([@Data]),INDEX(Analiza!$AA$5#,0,1),INDEX(Analiza!$AA$5#,0,2),,-1)*" & _
-              "IF(Analiza!$C$6=""PLN"",1,XLOOKUP(INT([@Data]),INDEX(Analiza!$AD$5#,0,1),INDEX(Analiza!$AD$5#,0,2),,-1))," & _
-              "IF(" & firstRow & ","""",OFFSET([@[Cena benchmarku (PLN)]],-1,0)))", "#,##0.00"), _
+              "IF(Analiza!$C$6=""PLN"",1,XLOOKUP(INT([@Data]),INDEX(Analiza!$AD$5#,0,1),INDEX(Analiza!$AD$5#,0,2),,-1)),"""")", "#,##0.00"), _
         Array("Indeks benchmarku", "=IFERROR([@[Cena benchmarku (PLN)]]/INDEX([Cena benchmarku (PLN)],1),"""")", "0.0000"), _
         Array("Stopa benchmarku", "=IFERROR([@[Indeks benchmarku]]-1,NA())", "0.00%"), _
-        Array("Jednostki benchmarku", "=IFERROR(IF(" & firstRow & ",[@[Wartoœæ portfela]]/[@[Cena benchmarku (PLN)]]," & _
-              "OFFSET([@[Jednostki benchmarku]],-1,0)+[@Przep³yw]/[@[Cena benchmarku (PLN)]]),"""")", "0.0000"), _
+        Array("Jednostki benchmarku", "=IFERROR(SUM(IFERROR((INDEX([Przep³yw],1):[@Przep³yw]+IF(ROW(INDEX([Przep³yw],1):[@Przep³yw])=ROW(HistoriaPortfela[#Headers])+1," & _
+              "INDEX([Wartoœæ portfela],1),0))/INDEX([Cena benchmarku (PLN)],1):[@[Cena benchmarku (PLN)]],0)),"""")", "0.0000"), _
         Array("Wartoœæ w benchmarku", "=IFERROR([@[Jednostki benchmarku]]*[@[Cena benchmarku (PLN)]],NA())", "#,##0.00"))
 
     For i = LBound(specs) To UBound(specs)
@@ -320,6 +321,7 @@ Public Function SetupHistoryColumns() As ListObject
     If lo.ListRows.Count > 0 Then
         For i = LBound(specs) To UBound(specs)
             With lo.ListColumns(CStr(specs(i)(0))).DataBodyRange
+                .ClearContents
                 SetF2 .Cells, CStr(specs(i)(1))
                 .NumberFormat = CStr(specs(i)(2))
             End With
