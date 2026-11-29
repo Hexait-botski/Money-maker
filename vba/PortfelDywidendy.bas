@@ -146,11 +146,11 @@ Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
         "ostEx,IFERROR(XLOOKUP(nazwy,fNazwy,fOstatnie,0),0),odKosztu,IFERROR(prognoza/koszty,0)," & _
         "dDaty,INDEX(" & DATA_SHEET & "!$AP$2#,0,1),dNazwy,INDEX(" & DATA_SHEET & "!$AP$2#,0,2),dNetto,INDEX(" & DATA_SHEET & "!$AP$2#,0,5)," & _
         "lacznie,IFERROR(SUMIFS(dNetto,dNazwy,nazwy),0)," & _
-        "ost12,IFERROR(SUMIFS(dNetto,dNazwy,nazwy,dDaty,"">""&EDATE(TODAY(),-12)),0)," & _
+        "otrzRok,IFERROR(SUMIFS(dNetto,dNazwy,nazwy,dDaty,"">""&EDATE(TODAY(),-12)),0)," & _
         "ilosc,IFERROR(COUNTIFS(dNazwy,nazwy),0),opis,IF(statusy=""Tak"",""Wyp³aca"",statusy)," & _
         "maska,(nazwy<>"""")*(((prognoza>0)+(lacznie>0)+(statusy=""Tak""))>0)," & _
         "IF(SUM(maska)=0,""Brak spó³ek wyp³acaj¹cych dywidendy""," & _
-        "SORTBY(FILTER(HSTACK(nazwy,opis,prognoza,stopa,odKosztu,ost12,lacznie,ostEx,ilosc),maska),FILTER(prognoza,maska),-1,FILTER(lacznie,maska),-1)))"
+        "SORTBY(FILTER(HSTACK(nazwy,opis,prognoza,stopa,odKosztu,otrzRok,lacznie,ostEx,ilosc),maska),FILTER(prognoza,maska),-1,FILTER(lacznie,maska),-1)))"
     StyleTableBody ws.Range(ws.Cells(compRow + 1, "B"), ws.Cells(compRow + n + 1, "J"))
     ws.Range(ws.Cells(compRow + 1, "B"), ws.Cells(compRow + n + 1, "C")).HorizontalAlignment = xlLeft
     ws.Range(ws.Cells(compRow + 1, "C"), ws.Cells(compRow + n + 1, "C")).Font.Color = C_MUTED
