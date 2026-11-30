@@ -8,13 +8,14 @@ portfela nie jest tu przechowywany (patrz `.gitignore`).
 
 ## Zawartość
 
-Kod VBA jest podzielony na 5 modułów (każdy poniżej limitu ok. 64 KB na moduł):
+Kod VBA jest podzielony na 6 modułów (każdy poniżej limitu ok. 64 KB na moduł):
 
 | Plik | Opis |
 |---|---|
 | `vba/PortfelKursy.bas` | Ustawienia (stałe, kolory), kursy z Yahoo, aktualizacja przy otwarciu, historia portfela. |
 | `vba/PortfelTransakcje.bas` | Arkusz „Nowe transakcje”, zapis do rejestru, dodawanie nowych instrumentów. |
-| `vba/PortfelWidoki.bas` | Instalator, Dashboard, arkusze Analiza i Dane, przyciski, motyw. |
+| `vba/PortfelWidoki.bas` | Instalator, Dashboard, arkusz Dane, przyciski, motyw. |
+| `vba/PortfelAnaliza.bas` | Arkusz Analiza: porównanie z S&P 500 i WIG, notowania indeksów z Yahoo. |
 | `vba/PortfelDywidendy.bas` | Arkusz Dywidendy, automat dywidend z Yahoo, szacunek podatku Belki. |
 | `vba/PortfelImport.bas` | Import historii z Trading 212 (CSV) i XTB (XLSX). |
 
@@ -26,7 +27,7 @@ edytor VBA. Na GitHubie polskie znaki w podglądzie mogą wyglądać źle, ale p
 
 - **Dashboard** (ciemny motyw): kafelki z wartością portfela, zyskiem, stopą zwrotu, wpłatami, gotówką i dywidendami z 12 miesięcy; wykres wartości na tle wpłat; skład portfela według klasy i waluty; zysk/strata każdej pozycji; tabela pozycji z filtrem (Wszystkie / Akcje / ETF-y) i wyszukiwarką.
 - **Dywidendy**: otrzymane dywidendy (łącznie, w tym roku, ostatnie 12 miesięcy, średnio miesięcznie, stopa od kosztu), wykres z 24 miesięcy, tabela spółek i historia wypłat; z boku szacunek podatku Belki.
-- **Analiza**: stopa zwrotu skorygowana o wpłaty (TWR), porównanie z benchmarkiem (domyślnie VWCE), wykresy i tabela wyników w okresach (dzień / miesiąc / rok).
+- **Analiza**: portfel na tle S&P 500 i WIG (w złotych): wniosek jednym zdaniem, tabela porównania, wykres i wyniki miesiąc po miesiącu.
 - **Nowe transakcje**: wpisywanie operacji (kupno, sprzedaż, wpłata, wypłata, dywidenda) i przycisk ZAPISZ TRANSAKCJE.
 - **Transakcje**: rejestr wszystkich operacji; liczy jednostki, koszt średni, gotówkę i zrealizowany wynik.
 - **Notowania**: kursy instrumentów i walut (Yahoo, potem `STOCKHISTORY`, potem cena zapasowa).
@@ -38,7 +39,7 @@ edytor VBA. Na GitHubie polskie znaki w podglądzie mogą wyglądać źle, ale p
 1. Zrób kopię zapasową `Money Money.xlsm`.
 2. Otwórz plik, włącz makra, naciśnij **Alt+F11**.
 3. Usuń wszystkie moduły z folderu *Modules* (prawy klik → *Remove* → „Nie” przy pytaniu o eksport).
-4. **File → Import File…** → kolejno 5 plików z katalogu `vba/`.
+4. **File → Import File…** → kolejno 6 plików z katalogu `vba/`.
 5. **Debug → Compile VBAProject** (bez komunikatów).
 6. W Excelu **Alt+F8** → `InstallPortfolioTools` → *Uruchom*.
 7. Zapisz plik (**Ctrl+S**).
@@ -70,15 +71,17 @@ Arkusz **Nowe transakcje**, jeden wiersz = jedna operacja, potem **ZAPISZ TRANSA
 - Spółki z Londynu notowane w pensach (np. National Grid) są przeliczane na GBP.
 - Po każdej udanej aktualizacji do tabeli `HistoriaPortfela` (arkusz Dane) dopisywany jest wpis (jeden dziennie).
 
-## Analiza
+## Analiza (portfel na tle rynku)
 
-- **Stopa zwrotu portfela (TWR)**: zwroty między kolejnymi wpisami historii, z wyłączeniem
-  wpłat i wypłat, mnożone łańcuchowo. Wpłata nie zawyża wyniku, a wypłata go nie zaniża.
-- **Benchmark**: ticker w komórce `C5` (zapis jak w `STOCKHISTORY`, np. `XETR:VWCE`) i jego waluta w `C6`.
-  Ceny i kursy walut pobiera `STOCKHISTORY` (kurs zamknięcia z danego dnia lub ostatniego dnia notowań).
-- **„Gdyby wpłaty szły w benchmark”**: na starcie historii cała wartość portfela trafia do benchmarku,
-  a każda kolejna wpłata/wypłata kupuje/sprzedaje jego jednostki po cenie z tego dnia.
-- **Okres w tabeli** zmieniasz w komórce `C4` (Dzień / Miesiąc / Rok).
+- Porównanie z dwoma indeksami, domyślnie **S&P 500** (`^GSPC`) i **WIG** (`WIG.WA`), oba przeliczone na złote
+  (kurs waluty z tego samego dnia). Nazwy i symbole Yahoo można zmienić w komórkach `I7:J8`
+  (np. `WIG20.WA`, `^NDX`); notowania pobierają się przy każdej aktualizacji kursów (tabela `Benchmarki` w arkuszu Dane).
+- **Zwrot portfela (TWR)**: zwroty między kolejnymi wpisami historii, z wyłączeniem wpłat i wypłat,
+  mnożone łańcuchowo, więc można go uczciwie porównać ze zwrotem indeksu.
+- **„Ile miałbyś dziś”**: na starcie historii cała wartość portfela trafia do indeksu, a każda kolejna
+  wpłata/wypłata kupuje/sprzedaje jego jednostki po cenie z tego dnia.
+- Na górze jedno zdanie z wnioskiem, pod nim tabela porównania, wykres zwrotu od początku i tabela
+  okres po okresie (miesiąc albo rok, komórka `G33`).
 - Analiza obejmuje okres od pierwszego wpisu w historii (19.11.2026); wcześniejszej historii wartości nie ma.
 
 ## Dywidendy i podatek Belki

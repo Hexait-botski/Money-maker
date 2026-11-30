@@ -287,6 +287,9 @@ Public Function UpdatePortfolioQuotes(ByVal showMessage As Boolean) As Long
         SyncDividends False
         Application.Calculate
         RecordPortfolioSnapshot
+        Application.StatusBar = "Pobieranie notowañ indeksów (Analiza)..."
+        SyncBenchmarks False
+        Application.StatusBar = False
     End If
     RefreshDashboardVisuals
 

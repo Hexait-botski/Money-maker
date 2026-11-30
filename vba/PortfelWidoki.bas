@@ -17,6 +17,10 @@ Public Sub InstallPortfolioTools()
     SetupDataSheet
     InstallStep = "SetupAnalysisSheet"
     SetupAnalysisSheet
+    InstallStep = "SyncBenchmarks"
+    Application.StatusBar = "Pobieranie notowañ S&P 500 i WIG..."
+    SyncBenchmarks False
+    Application.StatusBar = False
     Application.Calculate
     InstallStep = "BuildDashboard"
     BuildDashboard
@@ -37,7 +41,7 @@ Public Sub InstallPortfolioTools()
            "- nowy wygl¹d Dashboardu (ciemny motyw, kafelki, wykresy, tabela pozycji z filtrem)," & vbCrLf & _
            "- poprawka cen z Londynu podawanych w pensach," & vbCrLf & _
            "- historia portfela zapisywana przy ka¿dej aktualizacji kursów," & vbCrLf & _
-           "- arkusz ""Analiza"": stopa zwrotu skorygowana o wp³aty i porównanie z benchmarkiem," & vbCrLf & _
+           "- arkusz ""Analiza"": portfel na tle S&P 500 i WIG (w z³otych)," & vbCrLf & _
            "- arkusz ""Dywidendy"" z szacunkiem podatku Belki," & vbCrLf & _
            "- import historii z Trading 212 i XTB (przyciski IMPORT TRADING 212 / IMPORT XTB)." & vbCrLf & vbCrLf & _
            "Zapisz plik (Ctrl+S).", vbInformation, "Portfel inwestycyjny"
@@ -114,222 +118,9 @@ Public Sub GoToDashboard()
     ThisWorkbook.Worksheets(DASH_SHEET).Activate
 End Sub
 
-' ---------------------------------------------------------------------------
-' ARKUSZ "ANALIZA"
-' Stopa zwrotu skorygowana o wp³aty (metoda TWR: zwroty miêdzy kolejnymi
-' wpisami historii, z wy³¹czeniem wp³at/wyp³at, mno¿one ³añcuchowo)
-' i porównanie z benchmarkiem (domyœlnie VWCE, ceny z STOCKHISTORY).
-' Dane: tabela HistoriaPortfela w ukrytym arkuszu Dane.
-' ---------------------------------------------------------------------------
-Public Sub GoToAnalysis()
-    ThisWorkbook.Worksheets(ANALYSIS_SHEET).Activate
-    ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("A1").Select
-End Sub
-
-Public Sub SetupAnalysisSheet(Optional ByVal fromCode As Boolean = False)
-    Dim ws As Worksheet
-    Dim lo As ListObject
-    Dim labels As Variant
-    Dim i As Long
-
-    On Error Resume Next
-    Set ws = ThisWorkbook.Worksheets(ANALYSIS_SHEET)
-    On Error GoTo 0
-    If ws Is Nothing Then
-        Set ws = ThisWorkbook.Worksheets.Add(After:=ThisWorkbook.Worksheets("Dashboard"))
-        ws.Name = ANALYSIS_SHEET
-    Else
-        Do While ws.ChartObjects.Count > 0
-            ws.ChartObjects(1).Delete
-        Loop
-        Do While ws.Shapes.Count > 0
-            ws.Shapes(1).Delete
-        Loop
-        On Error Resume Next
-        ws.Cells.Validation.Delete
-        On Error GoTo 0
-        ws.Cells.Clear
-        ws.Columns.Hidden = False
-    End If
-    ThemeSheet ws
-    ShowSheetLikeApp ws, True
-
-    With ws
-        .Columns("A").ColumnWidth = 2
-        .Columns("B").ColumnWidth = 22
-        .Columns("C:H").ColumnWidth = 19
-
-        .Range("B1").Value = "Analiza portfela"
-        .Range("B1").Font.Size = 20
-        .Range("B1").Font.Bold = True
-        .Rows(1).RowHeight = 34
-        .Range("B1").VerticalAlignment = xlCenter
-        .Range("B2").Value = "Stopa zwrotu skorygowana o wp³aty (TWR) i porównanie z benchmarkiem. Nowy wpis w historii powstaje przy ka¿dej aktualizacji kursów, raz dziennie."
-        .Range("B2").Font.Color = C_MUTED
-
-        ' Ustawienia
-        .Range("B4").Value = "Okres w tabeli"
-        .Range("C4").Value = "Miesi¹c"
-        .Range("B5").Value = "Benchmark (ticker)"
-        .Range("C5").Value = "XETR:VWCE"
-        .Range("B6").Value = "Waluta benchmarku"
-        .Range("C6").Value = "EUR"
-        .Range("D5").Value = "np. XETR:VWCE, XNAS:QQQ, XLON:VUSA - zapis jak w STOCKHISTORY"
-        .Range("D5:D6").Font.Color = C_MUTED
-        .Range("D6").Value = "waluta notowañ benchmarku (PLN, EUR, USD, GBP)"
-        .Range("B7").Value = "Historia od / do"
-        SetF2 .Range("C7"), "=IFERROR(MIN(HistoriaPortfela[Data]),"""")"
-        SetF2 .Range("D7"), "=IFERROR(MAX(HistoriaPortfela[Data]),"""")"
-        .Range("C7:D7").NumberFormat = "dd.mm.yyyy"
-        .Range("C7:D7").HorizontalAlignment = xlLeft
-        .Range("B4:B7").Font.Bold = True
-        .Range("C4:C6").Interior.Color = C_INPUT
-        .Range("C4:C6").Borders.Color = C_BORDER
-        .Range("Y5:Y7").Value = Application.WorksheetFunction.Transpose(Array("Dzieñ", "Miesi¹c", "Rok"))
-        .Range("Z5:Z8").Value = Application.WorksheetFunction.Transpose(Array("PLN", "EUR", "USD", "GBP"))
-        AddListValidation .Range("C4"), "=$Y$5:$Y$7", True
-        AddListValidation .Range("C6"), "=$Z$5:$Z$8", True
-
-        ' Ceny benchmarku i kursy walut (ukryte kolumny AA:AE)
-        .Range("AA4").Value = "Benchmark: data, cena"
-        SetF2 .Range("AA5"), "=IFERROR(STOCKHISTORY($C$5,INT(MIN(HistoriaPortfela[Data]))-10,TODAY(),0,0,0,1),""brak"")"
-        .Range("AD4").Value = "Kurs waluty: data, kurs"
-        SetF2 .Range("AD5"), "=IF($C$6=""PLN"",""PLN"",IFERROR(STOCKHISTORY($C$6&""/PLN"",INT(MIN(HistoriaPortfela[Data]))-10,TODAY(),0,0,0,1),""brak""))"
-    End With
-
-    ' Kolumny obliczeniowe w tabeli historii (wymagaj¹ arkusza Analiza).
-    Set lo = SetupHistoryColumns()
-
-    With ws
-        ' WskaŸniki
-        labels = Array("Wartoœæ portfela", "Stopa zwrotu portfela (TWR)", "Stopa zwrotu benchmarku", _
-                       "Portfel - benchmark (pkt proc.)", "Gdyby wp³aty sz³y w benchmark", "Portfel - benchmark (PLN)")
-        For i = 0 To 5
-            .Cells(9, 2 + i).Value = labels(i)
-        Next i
-        With .Range("B9:G9")
-            .Font.Size = 9
-            .Font.Color = C_MUTED
-            .Interior.Color = C_PANEL
-            .WrapText = True
-            .VerticalAlignment = xlCenter
-        End With
-        .Rows(9).RowHeight = 28
-        SetF2 .Range("B10"), "=IFERROR(INDEX(HistoriaPortfela[Wartoœæ portfela],ROWS(HistoriaPortfela[Wartoœæ portfela])),"""")"
-        SetF2 .Range("C10"), "=IFERROR(INDEX(HistoriaPortfela[Stopa portfela],ROWS(HistoriaPortfela[Stopa portfela])),"""")"
-        SetF2 .Range("D10"), "=IFERROR(INDEX(HistoriaPortfela[Stopa benchmarku],ROWS(HistoriaPortfela[Stopa benchmarku])),"""")"
-        SetF2 .Range("E10"), "=IFERROR(C10-D10,"""")"
-        SetF2 .Range("F10"), "=IFERROR(INDEX(HistoriaPortfela[Wartoœæ w benchmarku],ROWS(HistoriaPortfela[Wartoœæ w benchmarku])),"""")"
-        SetF2 .Range("G10"), "=IFERROR(B10-F10,"""")"
-        With .Range("B10:G10")
-            .Font.Size = 15
-            .Font.Bold = True
-            .Font.Color = C_FG
-            .Interior.Color = C_PANEL
-            .HorizontalAlignment = xlLeft
-        End With
-        .Rows(10).RowHeight = 30
-        .Range("B10,F10,G10").NumberFormat = "#,##0.00 ""z³"";[Red]-#,##0.00 ""z³"""
-        .Range("C10:E10").NumberFormat = "0.00%;[Red]-0.00%"
-
-        ' Tabela okresów
-        .Range("B33").Value = "Wyniki w okresach (najnowsze na górze) - okres zmienisz w komórce C4"
-        .Range("B33").Font.Bold = True
-        .Range("B34:H34").Value = Array("Okres", "Wartoœæ na koniec", "Wp³aty netto w okresie", _
-                                        "Zysk w okresie (PLN)", "Stopa zwrotu portfela", "Stopa zwrotu benchmarku", "Ró¿nica (pkt proc.)")
-        With .Range("B34:H34")
-            .Font.Bold = True
-            .Font.Color = C_MUTED
-            .Interior.Color = C_PANEL
-            .WrapText = True
-            .VerticalAlignment = xlCenter
-        End With
-        .Rows(34).RowHeight = 30
-        SetF2 .Range("B35"), PeriodTableFormula()
-        .Range("B35:H2000").Interior.Color = C_PANEL
-        .Range("B35:H2000").Borders(xlInsideHorizontal).Color = C_ROWLINE
-        With .Range("F35:H2000")
-            .FormatConditions.Delete
-            .FormatConditions.Add(Type:=xlCellValue, Operator:=xlGreater, Formula1:="=0").Font.Color = C_OK
-            .FormatConditions.Add(Type:=xlCellValue, Operator:=xlLess, Formula1:="=0").Font.Color = C_BAD
-        End With
-        .Range("C35:E2000").NumberFormat = "#,##0.00;[Red]-#,##0.00"
-        .Range("F35:H2000").NumberFormat = "0.00%;[Red]-0.00%"
-        .Range("B35:B2000").HorizontalAlignment = xlLeft
-
-        .Columns("Y:AE").Hidden = True
-    End With
-
-    BuildAnalysisCharts ws, lo
-End Sub
-
-Public Function PeriodTableFormula() As String
-    PeriodTableFormula = "=IFERROR(LET(" & _
-        "dni,INT(HistoriaPortfela[Data]),okres,$C$4," & _
-        "keyArr,IF(okres=""Rok"",YEAR(dni),IF(okres=""Miesi¹c"",YEAR(dni)*100+MONTH(dni),dni))," & _
-        "uniq,UNIQUE(keyArr),seq,SEQUENCE(ROWS(uniq))," & _
-        "endIx,XMATCH(uniq,keyArr,0,-1)," & _
-        "prvIx,IF(seq=1,1,INDEX(endIx,IF(seq=1,1,seq-1)))," & _
-        "valA,HistoriaPortfela[Wartoœæ portfela],depA,HistoriaPortfela[Wp³aty netto]," & _
-        "idxA,HistoriaPortfela[Indeks portfela],bixA,HistoriaPortfela[Indeks benchmarku]," & _
-        "vEnd,INDEX(valA,endIx),vSt,INDEX(valA,prvIx),dEnd,INDEX(depA,endIx),dSt,INDEX(depA,prvIx)," & _
-        "rPort,INDEX(idxA,endIx)/INDEX(idxA,prvIx)-1," & _
-        "rBen,IFERROR(INDEX(bixA,endIx)/INDEX(bixA,prvIx)-1,"""")," & _
-        "lbl,IF(okres=""Rok"",""""&uniq,IF(okres=""Miesi¹c"",INT(uniq/100)&""-""&RIGHT(""0""&MOD(uniq,100),2)," & _
-            "YEAR(uniq)&""-""&RIGHT(""0""&MONTH(uniq),2)&""-""&RIGHT(""0""&DAY(uniq),2)))," & _
-        "SORTBY(HSTACK(lbl,vEnd,dEnd-dSt,vEnd-vSt-(dEnd-dSt),rPort,rBen,IFERROR(rPort-rBen,"""")),uniq,-1))," & _
-        """Brak danych w historii portfela"")"
-End Function
-
+' Pomocnicze: kolumny tabel i naprawa arkusza Dane (arkusz Analiza: modu³ PortfelAnaliza).
 ' Dodaje do tabeli HistoriaPortfela kolumny obliczeniowe (wype³niaj¹ siê same
 ' dla ka¿dego nowego wpisu) i usuwa wpisy bez wartoœci portfela.
-Public Function SetupHistoryColumns() As ListObject
-    Dim ws As Worksheet
-    Dim lo As ListObject
-    Dim i As Long
-    Dim specs As Variant
-    Dim firstRow As String
-
-    Set lo = GetHistoryTable()
-    Set ws = lo.Parent
-
-    For i = lo.ListRows.Count To 1 Step -1
-        If Len(Trim$(CStr(lo.ListRows(i).Range.Cells(1, 2).Value))) = 0 Then lo.ListRows(i).Delete
-    Next i
-
-    firstRow = "ROW()=ROW(HistoriaPortfela[#Headers])+1"
-    ' Bez odwo³añ kolumny do samej siebie (OFFSET na w³asnej komórce Excel traktuje
-    ' jak odwo³anie cykliczne) - wartoœci narastaj¹ce liczone od pierwszego wiersza.
-    specs = Array( _
-        Array("Przep³yw", "=IF(" & firstRow & ",0,[@[Wp³aty netto]]-OFFSET([@[Wp³aty netto]],-1,0))", "#,##0.00"), _
-        Array("Zwrot okresu", "=IF(" & firstRow & ",0,IFERROR([@[Wartoœæ portfela]]/(OFFSET([@[Wartoœæ portfela]],-1,0)+[@Przep³yw])-1,0))", "0.00%"), _
-        Array("Indeks portfela", "=PRODUCT(1+INDEX([Zwrot okresu],1):[@[Zwrot okresu]])", "0.0000"), _
-        Array("Stopa portfela", "=[@[Indeks portfela]]-1", "0.00%"), _
-        Array("Cena benchmarku (PLN)", "=IFERROR(XLOOKUP(INT([@Data]),INDEX(Analiza!$AA$5#,0,1),INDEX(Analiza!$AA$5#,0,2),,-1)*" & _
-              "IF(Analiza!$C$6=""PLN"",1,XLOOKUP(INT([@Data]),INDEX(Analiza!$AD$5#,0,1),INDEX(Analiza!$AD$5#,0,2),,-1)),"""")", "#,##0.00"), _
-        Array("Indeks benchmarku", "=IFERROR([@[Cena benchmarku (PLN)]]/INDEX([Cena benchmarku (PLN)],1),"""")", "0.0000"), _
-        Array("Stopa benchmarku", "=IFERROR([@[Indeks benchmarku]]-1,NA())", "0.00%"), _
-        Array("Jednostki benchmarku", "=IFERROR(SUM(IFERROR((INDEX([Przep³yw],1):[@Przep³yw]+IF(ROW(INDEX([Przep³yw],1):[@Przep³yw])=ROW(HistoriaPortfela[#Headers])+1," & _
-              "INDEX([Wartoœæ portfela],1),0))/INDEX([Cena benchmarku (PLN)],1):[@[Cena benchmarku (PLN)]],0)),"""")", "0.0000"), _
-        Array("Wartoœæ w benchmarku", "=IFERROR([@[Jednostki benchmarku]]*[@[Cena benchmarku (PLN)]],NA())", "#,##0.00"))
-
-    For i = LBound(specs) To UBound(specs)
-        If Not ListColumnExists(lo, CStr(specs(i)(0))) Then
-            AddTableColumn lo, CStr(specs(i)(0))
-        End If
-    Next i
-    If lo.ListRows.Count > 0 Then
-        For i = LBound(specs) To UBound(specs)
-            With lo.ListColumns(CStr(specs(i)(0))).DataBodyRange
-                .ClearContents
-                SetF2 .Cells, CStr(specs(i)(1))
-                .NumberFormat = CStr(specs(i)(2))
-            End With
-        Next i
-    End If
-    Set SetupHistoryColumns = lo
-End Function
-
 ' Dodaje kolumnê na koñcu tabeli bez przesuwania s¹siednich komórek.
 ' (ListColumns.Add przesuwa w prawo wszystko w wierszach tabeli - w arkuszu
 ' Dane rozsuwa³o to liczby, z których korzystaj¹ kafelki i wykresy.)
@@ -341,25 +132,25 @@ Public Sub AddTableColumn(ByVal lo As ListObject, ByVal colName As String)
     lo.Resize lo.Range.Resize(, lo.Range.Columns.Count + 1)
 End Sub
 
-' Czyœci obszar obliczeñ arkusza Dane (kolumny od M) i odtwarza tabele
+' Czyœci obszar obliczeñ arkusza Dane (kolumny od O) i odtwarza tabele
 ' dywidend i sprzeda¿y w ich miejscach (z zachowaniem danych). Naprawia
 ' arkusz po wczeœniejszej wersji, która przesuwa³a komórki.
 Private Sub ResetDataArea(ByVal wsD As Worksheet)
     Dim tblNames As Variant
     Dim anchors As Variant
-    Dim saved(0 To 2) As Variant
+    Dim saved(0 To 3) As Variant
     Dim keep(1 To 3) As Variant
     Dim lo As ListObject
     Dim i As Long
     Dim nR As Long
     Dim nC As Long
 
-    tblNames = Array(DIV_HISTORY_TABLE, DIV_FORECAST_TABLE, REALIZED_TABLE)
-    anchors = Array("BA1", "BI1", "BS1")
+    tblNames = Array(DIV_HISTORY_TABLE, DIV_FORECAST_TABLE, REALIZED_TABLE, BENCH_TABLE)
+    anchors = Array("BA1", "BI1", "BS1", BENCH_ANCHOR)
     For i = 1 To 3
         keep(i) = wsD.Cells(29 + i, "AB").Value
     Next i
-    For i = 0 To 2
+    For i = 0 To 3
         Set lo = FindTable(CStr(tblNames(i)))
         If Not lo Is Nothing Then
             If lo.Parent.Name = wsD.Name Then
@@ -369,12 +160,12 @@ Private Sub ResetDataArea(ByVal wsD As Worksheet)
         End If
     Next i
 
-    wsD.Range("M1:DZ5000").Clear
+    wsD.Range("O1:DZ5000").Clear
 
     For i = 1 To 3
         If Not IsEmpty(keep(i)) And Not IsError(keep(i)) Then wsD.Cells(29 + i, "AB").Value = keep(i)
     Next i
-    For i = 0 To 2
+    For i = 0 To 3
         If IsArray(saved(i)) Then
             nR = UBound(saved(i), 1)
             nC = UBound(saved(i), 2)
@@ -396,70 +187,6 @@ Public Function ListColumnExists(ByVal lo As ListObject, ByVal colName As String
         End If
     Next lc
 End Function
-
-Public Sub BuildAnalysisCharts(ByVal ws As Worksheet, ByVal lo As ListObject)
-    Dim co As ChartObject
-    Dim topPos As Double, leftPos As Double, w As Double, h As Double
-
-    If lo.ListRows.Count = 0 Then Exit Sub
-    topPos = ws.Range("B12").Top
-    leftPos = ws.Range("B12").Left
-    w = ws.Range("B12:E12").Width - 6
-    h = ws.Range("B12:B31").Height
-
-    Set co = ws.ChartObjects.Add(leftPos, topPos, w, h)
-    co.Name = "WykresWartosciPortfela"
-    PrepareLineChart co.Chart, "Wartoœæ portfela, wp³aty i benchmark (PLN)"
-    AddLineSeries co.Chart, "Wartoœæ portfela", lo, "Wartoœæ portfela", C_ACCENT
-    AddLineSeries co.Chart, "Wp³aty netto", lo, "Wp³aty netto", C_MUTED
-    AddLineSeries co.Chart, "Gdyby wp³aty sz³y w benchmark", lo, "Wartoœæ w benchmarku", C_ACCENT2
-    FormatChartAxes co.Chart, "#,##0"
-
-    Set co = ws.ChartObjects.Add(leftPos + w + 12, topPos, ws.Range("F12:H12").Width + 40, h)
-    co.Name = "WykresStopyZwrotu"
-    PrepareLineChart co.Chart, "Skumulowana stopa zwrotu (TWR) vs benchmark"
-    AddLineSeries co.Chart, "Portfel", lo, "Stopa portfela", C_ACCENT
-    AddLineSeries co.Chart, "Benchmark", lo, "Stopa benchmarku", C_ACCENT2
-    FormatChartAxes co.Chart, "0.0%"
-End Sub
-
-Public Sub PrepareLineChart(ByVal ch As Chart, ByVal title As String)
-    ch.ChartType = xlLine
-    Do While ch.SeriesCollection.Count > 0
-        ch.SeriesCollection(1).Delete
-    Loop
-    ch.PlotVisibleOnly = False          ' dane historii s¹ w ukrytym arkuszu
-    ch.DisplayBlanksAs = xlInterpolated
-    ch.HasLegend = True
-    ch.HasTitle = True
-    ch.ChartTitle.Text = title
-End Sub
-
-Public Sub AddLineSeries(ByVal ch As Chart, ByVal seriesName As String, ByVal lo As ListObject, _
-                          ByVal valueColumn As String, ByVal colorRGB As Long)
-    Dim s As Series
-    Set s = ch.SeriesCollection.NewSeries
-    s.Name = seriesName
-    s.XValues = lo.ListColumns("Data").DataBodyRange
-    s.Values = lo.ListColumns(valueColumn).DataBodyRange
-    s.Format.Line.ForeColor.RGB = colorRGB
-    s.Format.Line.Weight = 2.25
-    s.MarkerStyle = xlMarkerStyleCircle
-    s.MarkerSize = 3
-    s.MarkerBackgroundColor = colorRGB
-    s.MarkerForegroundColor = colorRGB
-End Sub
-
-Public Sub FormatChartAxes(ByVal ch As Chart, ByVal valueFormat As String)
-    On Error Resume Next
-    With ch.Axes(xlCategory)
-        .CategoryType = xlTimeScale
-        .BaseUnit = xlDays
-        .TickLabels.NumberFormat = "dd.mm"
-    End With
-    ch.Axes(xlValue).TickLabels.NumberFormat = valueFormat
-    StyleChartDark ch, ch.ChartTitle.Text
-End Sub
 
 ' ---------------------------------------------------------------------------
 ' DASHBOARD (ciemny motyw)
