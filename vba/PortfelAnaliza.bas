@@ -317,7 +317,7 @@ Public Sub BuildAnalysisCharts(ByVal ws As Worksheet, ByVal lo As ListObject)
     AddLineSeries co.Chart, "Twój portfel", lo, "Stopa portfela", C_ACCENT
     AddLineSeries co.Chart, "=" & ANALYSIS_SHEET & "!$I$" & SET_ROW, lo, "Stopa B1", C_WARN
     AddLineSeries co.Chart, "=" & ANALYSIS_SHEET & "!$I$" & (SET_ROW + 1), lo, "Stopa B2", C_ACCENT2
-    FormatChartAxes co.Chart, "+0.0%;-0.0%;0%"
+    FormatChartAxes co.Chart, "+0%;-0%;0%"
     On Error Resume Next
     co.Chart.SeriesCollection(1).Format.Line.Weight = 3
     co.Chart.Legend.Position = xlLegendPositionTop
@@ -391,6 +391,8 @@ Public Sub AddLineSeries(ByVal ch As Chart, ByVal seriesName As String, ByVal lo
     s.MarkerForegroundColor = colorRGB
 End Sub
 
+' Formaty osi bez kropek i przecinków: wykresy czytaj¹ je w jêzyku Excela (po polsku
+' kropka nie jest separatorem dziesiêtnym), a spacja dzia³a jako separator tysiêcy.
 Public Sub FormatChartAxes(ByVal ch As Chart, ByVal valueFormat As String)
     On Error Resume Next
     SetDateAxis ch
@@ -508,6 +510,8 @@ Report:
 
 Failed:
     Application.StatusBar = False
+    ' B³¹d widoczny w arkuszu Analiza (K7), nawet gdy pobieranie sz³o bez okienek.
+    If Not ws Is Nothing Then ws.Cells(SET_ROW, "K").Value = "b³¹d: " & Err.Description
     If showMessage Then MsgBox "Pobieranie notowañ indeksów nie powiod³o siê: " & Err.Description, vbExclamation, "Portfel inwestycyjny"
 End Function
 
@@ -638,6 +642,7 @@ Private Function GetBenchSeries(ByVal symbol As String, ByVal fromDate As Date, 
     Dim c As Variant
     Dim cD() As Date, cP() As Double, cCnt As Long
     Dim ok As Boolean
+    Dim better As Boolean
     Dim baseSym As String
 
     Set cands = New Collection
@@ -664,7 +669,10 @@ Private Function GetBenchSeries(ByVal symbol As String, ByVal fromDate As Date, 
             ok = GetSeriesInPLN(CStr(c(1)), fromDate, cD, cP, cCnt)
         End If
         If ok And cCnt > 0 Then
-            If cnt = 0 Or cD(1) < dts(1) Then
+            ' (VBA nie skraca Or - przy cnt = 0 nie wolno siêgaæ do dts(1)).
+            better = (cnt = 0)
+            If Not better Then better = (cD(1) < dts(1))
+            If better Then
                 dts = cD
                 pxs = cP
                 cnt = cCnt

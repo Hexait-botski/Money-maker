@@ -127,7 +127,7 @@ Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
         .ChartGroups(1).GapWidth = 40
         StyleChartDark co.Chart, "Dywidendy otrzymane w ostatnich 24 miesi¹cach (netto, PLN)"
         On Error Resume Next
-        .Axes(xlValue).TickLabels.NumberFormat = "#,##0"
+        .Axes(xlValue).TickLabels.NumberFormat = "# ##0"
         On Error GoTo 0
     End With
 

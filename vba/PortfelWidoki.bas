@@ -660,7 +660,7 @@ Public Sub BuildDashboard(Optional ByVal fromCode As Boolean = False)
                 StyleChartDark co.Chart, "Wartoœæ portfela a wp³aty"
                 On Error Resume Next
                 SetDateAxis co.Chart
-                .Axes(xlValue).TickLabels.NumberFormat = "#,##0"
+                .Axes(xlValue).TickLabels.NumberFormat = "# ##0"
                 On Error GoTo 0
             End With
         End If
@@ -707,10 +707,10 @@ Public Sub BuildDashboard(Optional ByVal fromCode As Boolean = False)
         .Axes(xlCategory).ReversePlotOrder = True
         .Axes(xlCategory).TickLabelPosition = xlTickLabelPositionLow
         .Axes(xlCategory).TickLabels.Font.Color = C_FG
-        .Axes(xlValue).TickLabels.NumberFormat = "#,##0"
+        .Axes(xlValue).TickLabels.NumberFormat = "# ##0"
         s.HasDataLabels = True
         s.DataLabels.ShowValue = True
-        s.DataLabels.NumberFormat = "+#,##0 ""z³"";-#,##0 ""z³"";0 ""z³"""
+        s.DataLabels.NumberFormat = "+# ##0 ""z³"";-# ##0 ""z³"";0 ""z³"""
         s.DataLabels.Position = xlLabelPositionOutsideEnd
         s.DataLabels.Font.Color = C_FG
         s.DataLabels.Font.Size = 8.5
