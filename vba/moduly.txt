@@ -1,0 +1,7 @@
+# Moduly podmieniane przez Aktualizator (AktualizujMakra), w kolejnosci importu.
+PortfelKursy
+PortfelTransakcje
+PortfelWidoki
+PortfelAnaliza
+PortfelDywidendy
+PortfelImport

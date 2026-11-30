@@ -71,6 +71,15 @@ Arkusz **Nowe transakcje**, jeden wiersz = jedna operacja, potem **ZAPISZ TRANSA
 - Spółki z Londynu notowane w pensach (np. National Grid) są przeliczane na GBP.
 - Po każdej udanej aktualizacji do tabeli `HistoriaPortfela` (arkusz Dane) dopisywany jest wpis (jeden dziennie).
 
+## Aktualizacja makr jednym kliknięciem
+
+Moduł `vba/Aktualizator.bas` wstawia się raz, ręcznie. Potem **Alt+F8 → AktualizujMakra** pobiera
+z tego repozytorium (gałąź `main`) listę `vba/moduly.txt` i wszystkie wymienione w niej pliki `.bas`,
+podmienia moduły `Portfel*` w skoroszycie i uruchamia `InstallPortfolioTools`.
+
+Wymaga jednorazowo: *Plik → Opcje → Centrum zaufania → Ustawienia Centrum zaufania → Ustawienia makr →*
+**„Ufaj dostępowi do modelu obiektowego projektu VBA”**.
+
 ## Analiza (portfel na tle rynku)
 
 - Porównanie z dwoma indeksami, domyślnie **S&P 500** (`^GSPC`) i **WIG** (`WIG.WA`), oba przeliczone na złote
