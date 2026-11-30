@@ -96,7 +96,7 @@ Public Type PendingTx
     UnitPricePLN As Double
 End Type
 
-Public Sub TestYahooConnection()
+Public Sub TestYahooConnection(Optional ByVal fromCode As Boolean = False)
     Dim testPrice As Double
     Dim testCurrency As String
     Dim testTime As Date

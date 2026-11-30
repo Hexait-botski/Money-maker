@@ -1,6 +1,8 @@
 Attribute VB_Name = "PortfelImport"
 Option Explicit
 
+Public LastImportSummary As String
+
 ' ---------------------------------------------------------------------------
 ' IMPORT Z TRADING 212 (pliki CSV z historii konta)
 ' - dywidendy (ca³a historia) -> tabela DywidendyHistoria, z podatkiem u Ÿród³a,
@@ -9,7 +11,7 @@ Option Explicit
 '   -> rejestr w arkuszu Transakcje (wczeœniejsze s¹ ju¿ w saldzie pocz¹tkowym).
 ' Ka¿dy wiersz ma klucz, wiêc ponowny import tych samych plików niczego nie dubluje.
 ' ---------------------------------------------------------------------------
-Public Sub ImportTrading212()
+Public Sub ImportTrading212(Optional ByVal preselected As Variant, Optional ByVal quiet As Boolean = False)
     Dim files As Variant
     Dim f As Variant
     Dim wsT As Worksheet, wsP As Worksheet, wsQ As Worksheet, wsD As Worksheet
@@ -27,7 +29,12 @@ Public Sub ImportTrading212()
     Dim tx As PendingTx
     Dim errList As String
 
-    files = Application.GetOpenFilename("Eksport Trading 212 (*.csv),*.csv", , "Wybierz pliki CSV z Trading 212 (mo¿na kilka)", , True)
+    LastImportSummary = vbNullString
+    If IsMissing(preselected) Then
+        files = Application.GetOpenFilename("Eksport Trading 212 (*.csv),*.csv", , "Wybierz pliki CSV z Trading 212 (mo¿na kilka)", , True)
+    Else
+        files = preselected
+    End If
     If Not IsArray(files) Then Exit Sub
 
     On Error GoTo Failed
@@ -155,18 +162,21 @@ NextFile:
 
     FormatImportTables loH, loR
     Application.Calculate
-    If nNew > 0 Then BuildDashboard
-    BuildDividendsSheet
-    SyncDividends True
-    RecordPortfolioSnapshot
-    RefreshDashboardVisuals
+    If Not quiet Then
+        If nNew > 0 Then BuildDashboard
+        BuildDividendsSheet
+        SyncDividends True
+        RecordPortfolioSnapshot
+        RefreshDashboardVisuals
+    End If
     Application.ScreenUpdating = True
-    MsgBox "Import z Trading 212 zakoñczony." & vbCrLf & vbCrLf & _
+    LastImportSummary = "Import z Trading 212 zakoñczony." & vbCrLf & vbCrLf & _
            "Dywidendy: " & nDiv & vbCrLf & _
            "Wyniki sprzeda¿y sprzed " & Format$(cutoff, "dd.mm.yyyy") & ": " & nReal & vbCrLf & _
            "Transakcje i wp³aty od " & Format$(cutoff, "dd.mm.yyyy") & ": " & nTx & IIf(nNew > 0, " (nowe instrumenty: " & nNew & ")", "") & vbCrLf & _
            "Pominiête (ju¿ zaimportowane): " & nSkip & _
-           IIf(nErr > 0, vbCrLf & vbCrLf & "Nie zaimportowano:" & errList, ""), vbInformation, "Portfel inwestycyjny"
+           IIf(nErr > 0, vbCrLf & vbCrLf & "Nie zaimportowano:" & errList, "")
+    If Not quiet Then MsgBox LastImportSummary, vbInformation, "Portfel inwestycyjny"
     Exit Sub
 
 Failed:
@@ -310,7 +320,7 @@ End Function
 ' - kupno, sprzeda¿, wp³aty i wyp³aty zewnêtrzne po dniu salda -> rejestr.
 ' Przelewy miêdzy rachunkami XTB (IKE deposit / IKE return) s¹ pomijane.
 ' ---------------------------------------------------------------------------
-Public Sub ImportXTB()
+Public Sub ImportXTB(Optional ByVal preselected As Variant, Optional ByVal quiet As Boolean = False)
     Dim files As Variant, f As Variant
     Dim wb As Workbook, wsC As Worksheet, wsX As Worksheet
     Dim wsT As Worksheet, wsP As Worksheet, wsQ As Worksheet
@@ -324,7 +334,12 @@ Public Sub ImportXTB()
     Dim nDiv As Long, nTx As Long, nReal As Long, nSkip As Long, nNew As Long, nMatched As Long
     Dim tx As PendingTx
 
-    files = Application.GetOpenFilename("Eksport XTB (*.xlsx),*.xlsx", , "Wybierz pliki XLSX z XTB (rachunek, IKE, IKZE)", , True)
+    LastImportSummary = vbNullString
+    If IsMissing(preselected) Then
+        files = Application.GetOpenFilename("Eksport XTB (*.xlsx),*.xlsx", , "Wybierz pliki XLSX z XTB (rachunek, IKE, IKZE)", , True)
+    Else
+        files = preselected
+    End If
     If Not IsArray(files) Then Exit Sub
 
     On Error GoTo Failed
@@ -495,18 +510,21 @@ NextClosed:
 
     FormatImportTables loH, loR
     Application.Calculate
-    If nNew > 0 Then BuildDashboard
-    BuildDividendsSheet
-    SyncDividends True
-    RecordPortfolioSnapshot
-    RefreshDashboardVisuals
+    If Not quiet Then
+        If nNew > 0 Then BuildDashboard
+        BuildDividendsSheet
+        SyncDividends True
+        RecordPortfolioSnapshot
+        RefreshDashboardVisuals
+    End If
     Application.ScreenUpdating = True
-    MsgBox "Import z XTB zakoñczony." & vbCrLf & vbCrLf & _
+    LastImportSummary = "Import z XTB zakoñczony." & vbCrLf & vbCrLf & _
            "Dywidendy: " & nDiv & vbCrLf & _
            "Wyniki sprzeda¿y (rachunek zwyk³y) sprzed " & Format$(cutoff, "dd.mm.yyyy") & ": " & nReal & vbCrLf & _
            "Nowe wpisy w rejestrze od " & Format$(cutoff, "dd.mm.yyyy") & ": " & nTx & IIf(nNew > 0, " (nowe instrumenty: " & nNew & ")", "") & vbCrLf & _
            "Rozpoznane wpisy rêczne (bez dublowania): " & nMatched & vbCrLf & _
-           "Pominiête (ju¿ zaimportowane): " & nSkip, vbInformation, "Portfel inwestycyjny"
+           "Pominiête (ju¿ zaimportowane): " & nSkip
+    If Not quiet Then MsgBox LastImportSummary, vbInformation, "Portfel inwestycyjny"
     Exit Sub
 
 Failed:

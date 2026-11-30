@@ -6,13 +6,12 @@ Option Explicit
 ' èrÛd≥o: wpisy typu Dywidenda w arkuszu Transakcje (lista w Dane!AP2#:
 ' data, spÛ≥ka, kwota, podatek, netto). Kwota z "Nowe transakcje" to netto.
 ' ---------------------------------------------------------------------------
-Public Sub GoToDividends()
+Public Sub GoToDividends(Optional ByVal fromButton As Boolean = False)
     ThisWorkbook.Worksheets(DIVIDEND_SHEET).Activate
 End Sub
 
 Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
     Dim ws As Worksheet, wsD As Worksheet
-    Dim keepStarts As Object
     Dim co As ChartObject
     Dim s As Series
     Dim keepYear As Variant, keepRates As Variant
@@ -40,7 +39,6 @@ Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
         For i = 0 To 3
             If IsNumeric(ws.Cells(15 + i, "M").Value) And Not IsEmpty(ws.Cells(15 + i, "M").Value) Then keepRates(i) = ws.Cells(15 + i, "M").Value
         Next i
-        Set keepStarts = ReadStartPanel(ws)
         Do While ws.ChartObjects.Count > 0
             ws.ChartObjects(1).Delete
         Loop
@@ -54,7 +52,6 @@ Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
         ws.Cells.UnMerge
         ws.Cells.Clear
     End If
-    If keepStarts Is Nothing Then Set keepStarts = CreateObject("Scripting.Dictionary")
 
     ThemeSheet ws
     ShowSheetLikeApp ws, True
@@ -168,7 +165,7 @@ Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
     ws.Cells(histRow - 1, "B").Font.Bold = True
     ws.Range(ws.Cells(histRow, "B"), ws.Cells(histRow, "G")).Value = Array("Data", "SpÛ≥ka / ETF", "Brutto", "Podatek u ürÛd≥a", "Netto", "èrÛd≥o")
     StyleTableHeader ws.Range(ws.Cells(histRow, "B"), ws.Cells(histRow, "G"))
-    SetF2 ws.Cells(histRow + 1, "B"), "=IFERROR(IF(INDEX(" & DATA_SHEET & "!$AP$2#,1,1)="""",""Brak dywidend - pojawiπ siÍ po pierwszym pobraniu z Yahoo (przycisk POBIERZ DYWIDENDY)."", " & _
+    SetF2 ws.Cells(histRow + 1, "B"), "=IFERROR(IF(INDEX(" & DATA_SHEET & "!$AP$2#,1,1)="""",""Brak dywidend - pojawiπ siÍ po pierwszym pobraniu z Yahoo (przycisk AKTUALIZUJ KURSY)."", " & _
         DATA_SHEET & "!$AP$2#),""Brak zapisanych dywidend."")"
     StyleTableBody ws.Range(ws.Cells(histRow + 1, "B"), ws.Cells(histRow + 200, "G"))
     ws.Range(ws.Cells(histRow + 1, "G"), ws.Cells(histRow + 200, "G")).HorizontalAlignment = xlLeft
@@ -178,71 +175,6 @@ Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
     ws.Range(ws.Cells(histRow + 1, "D"), ws.Cells(histRow + 200, "F")).NumberFormat = "#,##0.00"
 
     BuildBelkaPanel ws, keepYear, keepRates
-    BuildStartPanel ws, keepStarts
-End Sub
-
-Public Function ReadStartPanel(ByVal ws As Worksheet) As Object
-    Dim d As Object
-    Dim r As Long
-    Set d = CreateObject("Scripting.Dictionary")
-    d.CompareMode = vbTextCompare
-    For r = START_PANEL_ROW + 1 To START_PANEL_ROW + 60
-        If Len(Trim$(CStr(ws.Cells(r, "L").Value))) = 0 Then Exit For
-        If IsDate(ws.Cells(r, "M").Value) Then d(Trim$(CStr(ws.Cells(r, "L").Value))) = CDate(ws.Cells(r, "M").Value)
-    Next r
-    Set ReadStartPanel = d
-End Function
-
-' Panel "od kiedy masz akcje": pozycje z salda poczπtkowego, dla ktÛrych nie ma
-' jeszcze øadnej zapisanej dywidendy (np. spoza Trading 212). Na tej podstawie
-' automat liczy dywidendy wstecz.
-Public Sub BuildStartPanel(ByVal ws As Worksheet, ByVal keepStarts As Object)
-    Dim initNames As Variant
-    Dim loH As ListObject
-    Dim lr As ListRow
-    Dim haveDiv As Object
-    Dim i As Long, r As Long
-    Dim nm As String
-
-    Set haveDiv = CreateObject("Scripting.Dictionary")
-    haveDiv.CompareMode = vbTextCompare
-    Set loH = FindTable(DIV_HISTORY_TABLE)
-    If Not loH Is Nothing Then
-        For Each lr In loH.ListRows
-            If CStr(lr.Range.Cells(1, 4).Value) <> DIV_AUTO_SOURCE Then haveDiv(Trim$(CStr(lr.Range.Cells(1, 2).Value))) = True
-        Next lr
-    End If
-
-    With ws
-        .Range("L" & START_PANEL_ROW - 1).Value = "Od kiedy masz akcje (opcjonalnie)"
-        .Range("L" & START_PANEL_ROW - 1).Font.Bold = True
-        .Range("L" & START_PANEL_ROW).Value = "SpÛ≥ka / data zakupu (pierwszego)"
-        .Range("L" & START_PANEL_ROW).Font.Color = C_MUTED
-    End With
-    initNames = ThisWorkbook.Worksheets("Transakcje").Range("B7:B29").Value
-    r = START_PANEL_ROW
-    For i = 1 To UBound(initNames, 1)
-        nm = Trim$(CStr(initNames(i, 1)))
-        If Len(nm) > 0 And Not haveDiv.Exists(nm) Then
-            r = r + 1
-            ws.Cells(r, "L").Value = nm
-            If keepStarts.Exists(nm) Then ws.Cells(r, "M").Value = keepStarts(nm)
-        End If
-    Next i
-    If r > START_PANEL_ROW Then
-        With ws.Range(ws.Cells(START_PANEL_ROW + 1, "M"), ws.Cells(r, "M"))
-            .NumberFormat = "dd.mm.yyyy"
-            .Interior.Color = C_INPUT
-            .Borders.Color = C_BORDER
-            .HorizontalAlignment = xlRight
-        End With
-    End If
-    ws.Cells(r + 2, "L").Value = "SpÛ≥ki bez zaimportowanych dywidend. Data pierwszego zakupu pozwala automatowi policzyÊ dywidendy wstecz; " & _
-                                 "po imporcie z brokerÛw zwykle nie jest potrzebna."
-    ws.Cells(r + 2, "L").Font.Size = 9
-    ws.Cells(r + 2, "L").Font.Color = C_MUTED
-    ws.Range(ws.Cells(START_PANEL_ROW - 1, "L"), ws.Cells(r + 2, "M")).Interior.Color = C_PANEL
-    ws.Range(ws.Cells(START_PANEL_ROW + 1, "M"), ws.Cells(Application.Max(r, START_PANEL_ROW + 1), "M")).Interior.Color = C_INPUT
 End Sub
 
 ' Dodatek: szacunek podatku Belki (19%) za wybrany rok.
@@ -340,7 +272,7 @@ End Sub
 ' tylko do statystyk, gotÛwka siÍ nie zmienia. Wyp≥aty wpisane rÍcznie
 ' (tabela i rejestr transakcji) majπ pierwszeÒstwo.
 ' ---------------------------------------------------------------------------
-Public Sub SyncDividendsNow()
+Public Sub SyncDividendsNow(Optional ByVal fromCode As Boolean = False)
     If SyncDividends(True) Then
         MsgBox "Dywidendy zaktualizowane.", vbInformation, "Dywidendy"
     Else

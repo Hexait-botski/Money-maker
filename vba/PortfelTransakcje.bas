@@ -2,7 +2,7 @@ Attribute VB_Name = "PortfelTransakcje"
 Option Explicit
 
 ' Przycisk "DODAJ TRANSAKCJE" w arkuszach Dashboard i Transakcje.
-Public Sub OpenTransactionEntry()
+Public Sub OpenTransactionEntry(Optional ByVal fromButton As Boolean = False)
     With ThisWorkbook.Worksheets(ENTRY_SHEET)
         .Activate
         .Cells(ENTRY_FIRST_ROW, COL_TYPE).Select
@@ -10,7 +10,7 @@ Public Sub OpenTransactionEntry()
 End Sub
 
 ' Przycisk "WYCZYŒÆ".
-Public Sub ClearNewTransactions()
+Public Sub ClearNewTransactions(Optional ByVal fromButton As Boolean = False)
     If MsgBox("Wyczyœciæ wszystkie wpisane, niezapisane wiersze?", vbQuestion + vbYesNo, _
               "Nowe transakcje") = vbYes Then
         ThisWorkbook.Worksheets(ENTRY_SHEET).Range( _
@@ -20,7 +20,7 @@ Public Sub ClearNewTransactions()
 End Sub
 
 ' Przycisk "ZAPISZ TRANSAKCJE".
-Public Sub SaveNewTransactions()
+Public Sub SaveNewTransactions(Optional ByVal fromButton As Boolean = False)
     Dim wsE As Worksheet, wsT As Worksheet, wsP As Worksheet, wsQ As Worksheet
     Dim txs() As PendingTx
     Dim holdings As Object

@@ -94,9 +94,13 @@ Wymaga jednorazowo: *Plik → Opcje → Centrum zaufania → Ustawienia Centrum 
   okres po okresie (miesiąc albo rok, komórka `G33`).
 - Analiza obejmuje okres od pierwszego wpisu w historii (19.11.2026); wcześniejszej historii wartości nie ma.
 
-## Historia sprzed pierwszego zapisu
+## Wczytanie eksportów (historia, dywidendy, transakcje)
 
-Przycisk **HISTORIA Z PLIKÓW** (arkusz Analiza, makro `OdtworzHistorie`): wybierasz eksporty (CSV z Trading 212,
+Jeden przycisk zamiast dawnych IMPORT TRADING 212 / IMPORT XTB: te same pliki zasilają dywidendy, wyniki sprzedaży
+(Belka), nowe transakcje w rejestrze i historię wartości portfela.
+
+
+Przycisk **WCZYTAJ EKSPORTY** (arkusz Analiza, makro `WczytajEksporty`): wybierasz eksporty (CSV z Trading 212,
 XLSX z XTB; można wszystkie naraz albo po kolei). Operacje zapisują się w ukrytym arkuszu **Historia operacji**
 (tabela `OperacjeHistoria`); kolejne pliki są dopisywane, powtórzone operacje pomijane. Wycena zawsze
 liczy się ze wszystkich zapisanych operacji: na koniec każdego miesiąca jednostki × kurs zamknięcia z Yahoo
@@ -124,7 +128,7 @@ Pliki są czytane tylko lokalnie.
 
 ## Import z Trading 212
 
-Przycisk **IMPORT TRADING 212** (Dashboard, Dywidendy) wczytuje pliki CSV z historii konta
+**WCZYTAJ EKSPORTY** (arkusz Analiza) wczytuje pliki CSV z historii konta
 (Trading 212 → Historia → Eksportuj; można zaznaczyć kilka plików naraz):
 
 - **dywidendy** z całej historii → tabela `DywidendyHistoria` (kwota netto i podatek pobrany u źródła),
@@ -138,7 +142,7 @@ import tych samych plików niczego nie dubluje. Dzień salda początkowego jest 
 
 ## Import z XTB
 
-Przycisk **IMPORT XTB** wczytuje pliki XLSX z historii rachunków XTB (zwykły, IKE, IKZE):
+**WCZYTAJ EKSPORTY** wczytuje też pliki XLSX z historii rachunków XTB (zwykły, IKE, IKZE):
 
 - **dywidendy** → `DywidendyHistoria` ze źródłem „XTB”, „XTB IKE” albo „XTB IKZE”
   (IKE i IKZE są pomijane w szacunku podatku Belki),

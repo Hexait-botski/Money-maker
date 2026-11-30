@@ -15,7 +15,7 @@ Private Const CMP_ROW As Long = 6            ' Analiza: tabela porównania B6:E9
 Private Const CHART_ROW As Long = 12         ' Analiza: wykres B12:G31
 Private Const PERIOD_ROW As Long = 33        ' Analiza: tabela okresów od B33
 
-Public Sub GoToAnalysis()
+Public Sub GoToAnalysis(Optional ByVal fromButton As Boolean = False)
     ThisWorkbook.Worksheets(ANALYSIS_SHEET).Activate
     ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("A1").Select
 End Sub

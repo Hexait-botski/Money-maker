@@ -2,7 +2,9 @@ Attribute VB_Name = "PortfelHistoria"
 Option Explicit
 
 ' ---------------------------------------------------------------------------
-' ODTWORZENIE HISTORII PORTFELA Z EKSPORTÓW BROKERÓW
+' WCZYTANIE EKSPORTÓW BROKERÓW (przycisk WCZYTAJ EKSPORTY w arkuszu Analiza)
+' Te same pliki zasilaj¹: dywidendy, wyniki sprzeda¿y, nowe transakcje (PortfelImport)
+' oraz historiê wartoœci portfela:
 ' Na koniec ka¿dego miesi¹ca (od pierwszej wp³aty do pierwszego zapisu historii):
 '   wartoœæ = liczba jednostek z transakcji × kurs zamkniêcia z Yahoo (w PLN) + gotówka,
 '   wp³aty netto = wp³aty - wyp³aty (wydatki kart¹ jak wyp³aty, cashback jak wp³ata).
@@ -34,7 +36,7 @@ Private evType As String
 Private evId As String
 Private evSeq As Long
 
-Public Sub OdtworzHistorie()
+Public Sub WczytajEksporty()
     Dim files As Variant, f As Variant
     Dim events As Collection
     Dim nT As Long, nX As Long
@@ -52,9 +54,11 @@ Public Sub OdtworzHistorie()
     Dim dts() As Date, pxs() As Double, cnt As Long, fxCur As String
     Dim lastPoint As Variant
     Dim nNew As Long
+    Dim csvFiles As Variant, xlsxFiles As Variant
+    Dim importInfo As String
 
     files = Application.GetOpenFilename("Eksporty brokerów (*.csv;*.xlsx),*.csv;*.xlsx", , _
-            "Wybierz pliki z Trading 212 (CSV) i XTB (XLSX) - mog¹ byæ wszystkie naraz", , True)
+            "Wybierz eksporty: CSV z Trading 212 i XLSX z XTB (najlepiej wszystkie naraz)", , True)
 
     On Error GoTo Failed
     Application.ScreenUpdating = False
@@ -69,6 +73,20 @@ Public Sub OdtworzHistorie()
             End If
         Next f
         nNew = StoreEvents(events)
+        ' Te same pliki: dywidendy, wyniki sprzeda¿y i nowe transakcje (dawne IMPORT T212 / XTB).
+        csvFiles = FilesWithExt(files, ".csv")
+        xlsxFiles = FilesWithExt(files, ".xlsx")
+        If IsArray(csvFiles) Then
+            Application.StatusBar = "Import Trading 212 (dywidendy, transakcje)..."
+            ImportTrading212 csvFiles, True
+            importInfo = importInfo & vbCrLf & LastImportSummary & vbCrLf
+        End If
+        If IsArray(xlsxFiles) Then
+            Application.StatusBar = "Import XTB (dywidendy, transakcje)..."
+            ImportXTB xlsxFiles, True
+            importInfo = importInfo & vbCrLf & LastImportSummary & vbCrLf
+        End If
+        Application.ScreenUpdating = False
     Else
         If MsgBox("Nie wybrano plików. Przeliczyæ historiê z operacji zapisanych wczeœniej w arkuszu Historia?", _
                   vbQuestion + vbYesNo, "Historia portfela") <> vbYes Then GoTo Done
@@ -186,6 +204,14 @@ Public Sub OdtworzHistorie()
     SetupHistoryColumns
     SyncBenchmarks False
     Application.Calculate
+    If IsArray(files) Then
+        Application.StatusBar = "Odœwie¿anie Dashboardu i dywidend..."
+        BuildDashboard
+        BuildDividendsSheet
+        SyncDividends True
+        RecordPortfolioSnapshot
+        Application.Calculate
+    End If
     RefreshDashboardVisuals
     Application.StatusBar = False
     Application.ScreenUpdating = True
@@ -204,7 +230,8 @@ Public Sub OdtworzHistorie()
             msg = msg & " " & fallback(key)
         Next key
     End If
-    MsgBox msg, vbInformation, "Historia portfela"
+    If Len(importInfo) > 0 Then msg = msg & vbCrLf & importInfo
+    MsgBox msg, vbInformation, "Wczytanie eksportów"
 Done:
     Application.StatusBar = False
     Application.ScreenUpdating = True
@@ -237,6 +264,21 @@ Private Function BrokerSummary(ByVal events As Collection) As String
         BrokerSummary = BrokerSummary & "  " & b & ": " & info(b)(0) & " operacji, " & _
                         Format$(info(b)(1), "dd.mm.yyyy") & " - " & Format$(info(b)(2), "dd.mm.yyyy") & vbCrLf
     Next b
+End Function
+
+' Pliki z listy (z okna wyboru) o danym rozszerzeniu; Empty gdy brak.
+Private Function FilesWithExt(ByVal files As Variant, ByVal ext As String) As Variant
+    Dim f As Variant
+    Dim out() As Variant
+    Dim n As Long
+    For Each f In files
+        If LCase$(Right$(CStr(f), Len(ext))) = ext Then
+            n = n + 1
+            ReDim Preserve out(1 To n)
+            out(n) = f
+        End If
+    Next f
+    If n > 0 Then FilesWithExt = out
 End Function
 
 Private Function IsRebuiltPoint(ByVal d As Date) As Boolean

@@ -43,7 +43,7 @@ Public Sub InstallPortfolioTools()
            "- historia portfela zapisywana przy ka¿dej aktualizacji kursów," & vbCrLf & _
            "- arkusz ""Analiza"": portfel na tle S&P 500 i WIG (w z³otych)," & vbCrLf & _
            "- arkusz ""Dywidendy"" z szacunkiem podatku Belki," & vbCrLf & _
-           "- import historii z Trading 212 i XTB (przyciski IMPORT TRADING 212 / IMPORT XTB)." & vbCrLf & vbCrLf & _
+           "- eksporty z Trading 212 i XTB: przycisk WCZYTAJ EKSPORTY w arkuszu Analiza." & vbCrLf & vbCrLf & _
            "Zapisz plik (Ctrl+S).", vbInformation, "Portfel inwestycyjny"
     Exit Sub
 
@@ -66,16 +66,10 @@ Public Sub SetupButtons(Optional ByVal fromCode As Boolean = False)
               ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("E4").Left, ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("B1").Top + 4, 150, "RefreshPortfolio"
     AddButton ThisWorkbook.Worksheets(ANALYSIS_SHEET), "btnAnalysisToDashboard", "DASHBOARD", _
               ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("E4").Left + 160, ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("B1").Top + 4, 110, "GoToDashboard", False
-    AddButton ThisWorkbook.Worksheets(ANALYSIS_SHEET), "btnRebuildHistory", "HISTORIA Z PLIKÓW", _
-              ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("E4").Left + 280, ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("B1").Top + 4, 150, "OdtworzHistorie", False
-    AddButton ThisWorkbook.Worksheets(DIVIDEND_SHEET), "btnSyncDividends", "POBIERZ DYWIDENDY", _
-              ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("E1").Left, ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("B1").Top + 4, 150, "SyncDividendsNow", True
+    AddButton ThisWorkbook.Worksheets(ANALYSIS_SHEET), "btnRebuildHistory", "WCZYTAJ EKSPORTY", _
+              ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("E4").Left + 280, ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("B1").Top + 4, 150, "WczytajEksporty", False
     AddButton ThisWorkbook.Worksheets(DIVIDEND_SHEET), "btnDividendsToDashboard", "DASHBOARD", _
-              ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("E1").Left + 160, ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("B1").Top + 4, 110, "GoToDashboard", False
-    AddButton ThisWorkbook.Worksheets(DIVIDEND_SHEET), "btnImportT212Div", "IMPORT TRADING 212", _
-              ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("E1").Left + 280, ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("B1").Top + 4, 140, "ImportTrading212", False
-    AddButton ThisWorkbook.Worksheets(DIVIDEND_SHEET), "btnImportXTBDiv", "IMPORT XTB", _
-              ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("E1").Left + 430, ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("B1").Top + 4, 100, "ImportXTB", False
+              ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("E1").Left, ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("B1").Top + 4, 110, "GoToDashboard", False
     AddButton ledger, "btnAddTransaction", "DODAJ TRANSAKCJE", ledger.Range("O2").Left, ledger.Range("O2").Top, 175, "OpenTransactionEntry"
     AddButton entry, "btnSaveTransactions", "ZAPISZ TRANSAKCJE", entry.Range("C1").Left, entry.Range("A1").Top + 2, 175, "SaveNewTransactions"
     AddButton entry, "btnClearTransactions", "WYCZYŒÆ", entry.Range("C1").Left + 185, entry.Range("A1").Top + 2, 90, "ClearNewTransactions"
@@ -116,7 +110,7 @@ Public Sub AddButton(ByVal ws As Worksheet, ByVal shapeName As String, ByVal cap
     End With
 End Sub
 
-Public Sub GoToDashboard()
+Public Sub GoToDashboard(Optional ByVal fromButton As Boolean = False)
     ThisWorkbook.Worksheets(DASH_SHEET).Activate
 End Sub
 
@@ -592,8 +586,6 @@ Public Sub BuildDashboard(Optional ByVal fromCode As Boolean = False)
     AddButton ws, "btnOpenEntryDashboard", "DODAJ TRANSAKCJE", x0 + 160, 102, 150, "OpenTransactionEntry", False
     AddButton ws, "btnOpenAnalysis", "ANALIZA", x0 + 320, 102, 110, "GoToAnalysis", False
     AddButton ws, "btnOpenDividends", "DYWIDENDY", x0 + 440, 102, 110, "GoToDividends", False
-    AddButton ws, "btnImportT212", "IMPORT TRADING 212", x0 + 560, 102, 140, "ImportTrading212", False
-    AddButton ws, "btnImportXTB", "IMPORT XTB", x0 + 710, 102, 100, "ImportXTB", False
 
     ' 3) Kafelki z kluczowymi liczbami.
     y = 146
