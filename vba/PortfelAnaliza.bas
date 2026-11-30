@@ -480,8 +480,9 @@ Public Function SyncBenchmarks(Optional ByVal showMessage As Boolean = False) As
         For j = 1 To 2
             If cnt(j) > 0 Then
                 out(k, 1 + j) = PriceAt(ser(j)(0), ser(j)(1), cnt(j), d)
-                ' Przed pierwszym notowaniem: pierwsza znana cena (indeks "stoi").
-                If out(k, 1 + j) = 0 Then out(k, 1 + j) = ser(j)(1)(1)
+                ' Przed pierwszym notowaniem: pierwsza znana cena, ale tylko przy krótkiej luce
+                ' na pocz¹tku (np. weekend). Przy d³ugiej luce zostaje pusto = "brak danych".
+                If out(k, 1 + j) = 0 And ser(j)(0)(1) <= startDate + 45 Then out(k, 1 + j) = ser(j)(1)(1)
             Else
                 out(k, 1 + j) = Empty
             End If
@@ -631,29 +632,47 @@ End Function
 ' Symbol "stooq:xxx" = od razu Stooq. Zwraca nazwê Ÿród³a albo "" gdy brak danych.
 Private Function GetBenchSeries(ByVal symbol As String, ByVal fromDate As Date, ByRef dts() As Date, _
                                 ByRef pxs() As Double, ByRef cnt As Long) As String
-    Dim stooqSym As String
+    ' Kandydaci: symbol z Yahoo, ten sam indeks ze Stooq, ETF œledz¹cy indeks (Yahoo).
+    ' Wygrywa ten z najd³u¿sz¹ histori¹ (najwczeœniejsz¹ pierwsz¹ dat¹).
+    Dim cands As Collection
+    Dim c As Variant
+    Dim cD() As Date, cP() As Double, cCnt As Long
+    Dim ok As Boolean
+    Dim baseSym As String
+
+    Set cands = New Collection
+    cnt = 0
     If LCase$(Left$(symbol, 6)) = "stooq:" Then
-        stooqSym = LCase$(Mid$(symbol, 7))
+        cands.Add Array("stooq", LCase$(Mid$(symbol, 7)))
     Else
-        If UCase$(Right$(symbol, 3)) = ".WA" Then stooqSym = LCase$(Left$(symbol, Len(symbol) - 3))
-        If UCase$(symbol) = "^WIG" Or UCase$(symbol) = "WIG" Then stooqSym = "wig"
-        If GetSeriesInPLN(symbol, fromDate, dts, pxs, cnt) Then
-            GetBenchSeries = "Yahoo"
-            ' Yahoo ma tylko krótk¹ historiê (np. indeksy GPW) - spróbuj d³u¿szej ze Stooq.
-            If dts(1) <= fromDate + 31 Or Len(stooqSym) = 0 Then Exit Function
+        cands.Add Array("yahoo", symbol)
+        baseSym = UCase$(symbol)
+        If Right$(baseSym, 3) = ".WA" Then baseSym = Left$(baseSym, Len(baseSym) - 3)
+        If Left$(baseSym, 1) = "^" Then baseSym = Mid$(baseSym, 2)
+        If baseSym = "WIG" Or baseSym = "WIG20" Or baseSym = "MWIG40" Or baseSym = "SWIG80" Or UCase$(Right$(symbol, 3)) = ".WA" Then
+            cands.Add Array("stooq", LCase$(baseSym))
         End If
+        If baseSym = "WIG20" Then cands.Add Array("yahoo", "ETFBW20TR.WA")
+        If baseSym = "MWIG40" Then cands.Add Array("yahoo", "ETFBM40TR.WA")
+        If baseSym = "SWIG80" Then cands.Add Array("yahoo", "ETFBS80TR.WA")
     End If
-    If Len(stooqSym) > 0 Then
-        Dim sD() As Date, sP() As Double, sCnt As Long
-        If GetStooqSeries(stooqSym, fromDate, sD, sP, sCnt) Then
-            If Len(GetBenchSeries) = 0 Or sD(1) < dts(1) Then
-                dts = sD
-                pxs = sP
-                cnt = sCnt
-                GetBenchSeries = "Stooq"
+
+    For Each c In cands
+        If c(0) = "stooq" Then
+            ok = GetStooqSeries(CStr(c(1)), fromDate, cD, cP, cCnt)
+        Else
+            ok = GetSeriesInPLN(CStr(c(1)), fromDate, cD, cP, cCnt)
+        End If
+        If ok And cCnt > 0 Then
+            If cnt = 0 Or cD(1) < dts(1) Then
+                dts = cD
+                pxs = cP
+                cnt = cCnt
+                GetBenchSeries = IIf(c(0) = "stooq", "Stooq ", "Yahoo ") & c(1)
             End If
+            If dts(1) <= fromDate + 31 Then Exit Function
         End If
-    End If
+    Next c
 End Function
 
 ' Dzienne zamkniêcia ze stooq.pl (CSV: Data,Otwarcie,Najwyzszy,Najnizszy,Zamkniecie,...), w PLN.
