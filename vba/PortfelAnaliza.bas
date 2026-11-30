@@ -27,7 +27,7 @@ Public Sub SetupAnalysisSheet(Optional ByVal fromCode As Boolean = False)
     Dim keepPeriod As String
     Dim r As Long
 
-    keepSet = Array("S&P 500", "^GSPC", "WIG", "WIG.WA")
+    keepSet = Array("S&P 500", "^GSPC", "mWIG40", "MWIG40.WA")
     keepPeriod = "Miesi¹c"
     On Error Resume Next
     Set ws = ThisWorkbook.Worksheets(ANALYSIS_SHEET)
@@ -41,6 +41,11 @@ Public Sub SetupAnalysisSheet(Optional ByVal fromCode As Boolean = False)
             For r = 0 To 1
                 If Len(Trim$(CStr(ws.Cells(SET_ROW + r, "I").Value))) > 0 Then keepSet(r * 2) = Trim$(CStr(ws.Cells(SET_ROW + r, "I").Value))
                 If Len(Trim$(CStr(ws.Cells(SET_ROW + r, "J").Value))) > 0 Then keepSet(r * 2 + 1) = Trim$(CStr(ws.Cells(SET_ROW + r, "J").Value))
+                ' Dawny domyœlny WIG (Yahoo nie ma jego historii) -> mWIG40.
+                If UCase$(CStr(keepSet(r * 2 + 1))) = "WIG.WA" Then
+                    keepSet(r * 2) = "mWIG40"
+                    keepSet(r * 2 + 1) = "MWIG40.WA"
+                End If
             Next r
             If CStr(ws.Cells(PERIOD_ROW, "G").Value) = "Rok" Then keepPeriod = "Rok"
         End If
@@ -423,7 +428,7 @@ Public Function SyncBenchmarks(Optional ByVal showMessage As Boolean = False) As
     On Error GoTo Failed
     Set lo = EnsureBenchmarkTable()
     syms(1) = "^GSPC"
-    syms(2) = "WIG.WA"
+    syms(2) = "MWIG40.WA"
     On Error Resume Next
     Set ws = ThisWorkbook.Worksheets(ANALYSIS_SHEET)
     On Error GoTo Failed
@@ -445,7 +450,13 @@ Public Function SyncBenchmarks(Optional ByVal showMessage As Boolean = False) As
     For j = 1 To 2
         Application.StatusBar = "Pobieranie notowañ indeksu " & syms(j) & "..."
         srcName = GetBenchSeries(syms(j), startDate, dts, pxs, cnt(j))
-        If Not ws Is Nothing Then ws.Cells(SET_ROW + j - 1, "K").Value = IIf(Len(srcName) > 0, srcName, "brak danych")
+        If Not ws Is Nothing Then
+            If Len(srcName) > 0 Then
+                ws.Cells(SET_ROW + j - 1, "K").Value = srcName & ", od " & Format$(dts(1), "mm.yyyy")
+            Else
+                ws.Cells(SET_ROW + j - 1, "K").Value = "brak danych"
+            End If
+        End If
         If Len(srcName) > 0 Then
             ser(j) = Array(dts, pxs)
             For k = 1 To cnt(j)
@@ -469,6 +480,8 @@ Public Function SyncBenchmarks(Optional ByVal showMessage As Boolean = False) As
         For j = 1 To 2
             If cnt(j) > 0 Then
                 out(k, 1 + j) = PriceAt(ser(j)(0), ser(j)(1), cnt(j), d)
+                ' Przed pierwszym notowaniem: pierwsza znana cena (indeks "stoi").
+                If out(k, 1 + j) = 0 Then out(k, 1 + j) = ser(j)(1)(1)
             Else
                 out(k, 1 + j) = Empty
             End If
@@ -622,15 +635,24 @@ Private Function GetBenchSeries(ByVal symbol As String, ByVal fromDate As Date, 
     If LCase$(Left$(symbol, 6)) = "stooq:" Then
         stooqSym = LCase$(Mid$(symbol, 7))
     Else
-        If GetSeriesInPLN(symbol, fromDate, dts, pxs, cnt) Then
-            GetBenchSeries = "Yahoo"
-            Exit Function
-        End If
         If UCase$(Right$(symbol, 3)) = ".WA" Then stooqSym = LCase$(Left$(symbol, Len(symbol) - 3))
         If UCase$(symbol) = "^WIG" Or UCase$(symbol) = "WIG" Then stooqSym = "wig"
+        If GetSeriesInPLN(symbol, fromDate, dts, pxs, cnt) Then
+            GetBenchSeries = "Yahoo"
+            ' Yahoo ma tylko krótk¹ historiê (np. indeksy GPW) - spróbuj d³u¿szej ze Stooq.
+            If dts(1) <= fromDate + 31 Or Len(stooqSym) = 0 Then Exit Function
+        End If
     End If
     If Len(stooqSym) > 0 Then
-        If GetStooqSeries(stooqSym, fromDate, dts, pxs, cnt) Then GetBenchSeries = "Stooq"
+        Dim sD() As Date, sP() As Double, sCnt As Long
+        If GetStooqSeries(stooqSym, fromDate, sD, sP, sCnt) Then
+            If Len(GetBenchSeries) = 0 Or sD(1) < dts(1) Then
+                dts = sD
+                pxs = sP
+                cnt = sCnt
+                GetBenchSeries = "Stooq"
+            End If
+        End If
     End If
 End Function
 

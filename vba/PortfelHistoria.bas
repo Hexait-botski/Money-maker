@@ -192,7 +192,8 @@ Public Sub OdtworzHistorie()
 
     WriteValuationTable rowsOut
     msg = "Odtworzono " & rowsOut.Count & " punktów (koniec ka¿dego miesi¹ca od " & Format$(points(1), "mm.yyyy") & ")." & vbCrLf & _
-          "Zapisane operacje: " & events.Count & " (nowe z tych plików: " & nNew & ")." & vbCrLf
+          "Zapisane operacje: " & events.Count & " (nowe z tych plików: " & nNew & ")." & vbCrLf & _
+          BrokerSummary(events)
     If rowsOut.Count > 0 Then
         msg = msg & vbCrLf & "Ostatni punkt (" & Format$(rowsOut(rowsOut.Count)(0), "dd.mm.yyyy") & "): wartoœæ " & _
               Format$(rowsOut(rowsOut.Count)(1), "#,##0.00") & " z³, wp³aty netto " & Format$(rowsOut(rowsOut.Count)(2), "#,##0.00") & " z³."
@@ -214,6 +215,29 @@ Failed:
     Application.ScreenUpdating = True
     MsgBox "Odtwarzanie historii przerwane: " & Err.Description, vbExclamation, "Historia portfela"
 End Sub
+
+' Ile operacji i z jakiego okresu jest zapisanych dla ka¿dego brokera.
+Private Function BrokerSummary(ByVal events As Collection) As String
+    Dim info As Object
+    Dim ev As Variant, b As Variant
+    Dim a As Variant
+    Set info = CreateObject("Scripting.Dictionary")
+    For Each ev In events
+        b = CStr(ev(EV_BROKER))
+        If Not info.Exists(b) Then
+            info(b) = Array(0&, ev(EV_DATE), ev(EV_DATE))
+        End If
+        a = info(b)
+        a(0) = a(0) + 1
+        If ev(EV_DATE) < a(1) Then a(1) = ev(EV_DATE)
+        If ev(EV_DATE) > a(2) Then a(2) = ev(EV_DATE)
+        info(b) = a
+    Next ev
+    For Each b In info.keys
+        BrokerSummary = BrokerSummary & "  " & b & ": " & info(b)(0) & " operacji, " & _
+                        Format$(info(b)(1), "dd.mm.yyyy") & " - " & Format$(info(b)(2), "dd.mm.yyyy") & vbCrLf
+    Next b
+End Function
 
 Private Function IsRebuiltPoint(ByVal d As Date) As Boolean
     IsRebuiltPoint = (Abs((CDbl(d) - Int(CDbl(d))) - CDbl(TimeSerial(23, 59, 0))) < 0.00001)
