@@ -178,9 +178,19 @@ End Sub
 Private Sub AddSignFormat(ByVal rng As Range)
     Dim a As String
     a = rng.Cells(1, 1).Address(False, False)
-    rng.FormatConditions.Add(Type:=xlExpression, Formula1:="=AND(ISNUMBER(" & a & ")," & a & ">0)").Font.Color = C_OK
-    rng.FormatConditions.Add(Type:=xlExpression, Formula1:="=AND(ISNUMBER(" & a & ")," & a & "<0)").Font.Color = C_BAD
+    rng.FormatConditions.Add(Type:=xlExpression, Formula1:=ToLocalFormula("=AND(ISNUMBER(" & a & ")," & a & ">0)")).Font.Color = C_OK
+    rng.FormatConditions.Add(Type:=xlExpression, Formula1:=ToLocalFormula("=AND(ISNUMBER(" & a & ")," & a & "<0)")).Font.Color = C_BAD
 End Sub
+
+' Formatowanie warunkowe przyjmuje formu³y w jêzyku Excela (np. po polsku: ORAZ, CZY.LICZBA, ";").
+' T³umaczenie: angielska formu³a wpisana do pustej komórki i odczytana jako FormulaLocal.
+Private Function ToLocalFormula(ByVal f As String) As String
+    Dim c As Range
+    Set c = ThisWorkbook.Worksheets(DATA_SHEET).Range("DZ5000")
+    c.Formula = f
+    ToLocalFormula = c.FormulaLocal
+    c.ClearContents
+End Function
 
 ' Ostatnia wartoœæ kolumny historii (albo "brak danych").
 Private Function LastOf(ByVal colName As String) As String
