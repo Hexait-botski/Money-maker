@@ -319,6 +319,46 @@ Public Sub BuildAnalysisCharts(ByVal ws As Worksheet, ByVal lo As ListObject)
     On Error GoTo 0
 End Sub
 
+' Oœ dat: przy krótkiej historii dni (dd.mm), przy d³u¿szej miesi¹ce z rokiem (mm.rrrr).
+Public Sub SetDateAxis(ByVal ch As Chart)
+    Dim xs As Variant
+    Dim k As Long
+    Dim mn As Double, mx As Double, v As Double
+    Dim spanM As Double
+    On Error Resume Next
+    mn = 1E+99
+    mx = -1E+99
+    xs = ch.SeriesCollection(1).XValues
+    If IsArray(xs) Then
+        For k = LBound(xs) To UBound(xs)
+            If IsNumeric(xs(k)) Or IsDate(xs(k)) Then
+                v = CDbl(xs(k))
+                If v > 0 And v < mn Then mn = v
+                If v > mx Then mx = v
+            End If
+        Next k
+    End If
+    With ch.Axes(xlCategory)
+        .CategoryType = xlTimeScale
+        .BaseUnit = xlDays
+        .TickLabelPosition = xlTickLabelPositionLow
+        If mx - mn > 92 Then
+            spanM = (mx - mn) / 30.4
+            .MajorUnitScale = xlMonths
+            If spanM > 24 Then
+                .MajorUnit = 3
+            ElseIf spanM > 9 Then
+                .MajorUnit = 2
+            Else
+                .MajorUnit = 1
+            End If
+            .TickLabels.NumberFormat = "mm.yyyy"
+        Else
+            .TickLabels.NumberFormat = "dd.mm"
+        End If
+    End With
+End Sub
+
 Public Sub PrepareLineChart(ByVal ch As Chart, ByVal title As String)
     ch.ChartType = xlLine
     Do While ch.SeriesCollection.Count > 0
@@ -348,12 +388,7 @@ End Sub
 
 Public Sub FormatChartAxes(ByVal ch As Chart, ByVal valueFormat As String)
     On Error Resume Next
-    With ch.Axes(xlCategory)
-        .CategoryType = xlTimeScale
-        .BaseUnit = xlDays
-        .TickLabels.NumberFormat = "dd.mm"
-        .TickLabelPosition = xlTickLabelPositionLow
-    End With
+    SetDateAxis ch
     ch.Axes(xlValue).TickLabels.NumberFormat = valueFormat
     StyleChartDark ch, ch.ChartTitle.Text
 End Sub

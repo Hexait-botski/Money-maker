@@ -6,18 +6,33 @@ Option Explicit
 ' Na koniec ka¿dego miesi¹ca (od pierwszej wp³aty do pierwszego zapisu historii):
 '   wartoœæ = liczba jednostek z transakcji × kurs zamkniêcia z Yahoo (w PLN) + gotówka,
 '   wp³aty netto = wp³aty - wyp³aty (wydatki kart¹ jak wyp³aty, cashback jak wp³ata).
-' Punkty trafiaj¹ do tabeli HistoriaPortfela (godzina 23:59 = punkt odtworzony);
-' ponowne uruchomienie zastêpuje wczeœniej odtworzone punkty.
+' Operacje z wczytanych plików zapisuj¹ siê w ukrytym arkuszu "Historia"
+' (tabela OperacjeHistoria) - kolejne pliki s¹ dopisywane, powtórzone operacje
+' pomijane. Wycena zawsze liczy siê ze WSZYSTKICH zapisanych operacji.
+' Punkty trafiaj¹ do tabeli HistoriaPortfela (godzina 23:59 = punkt odtworzony)
+' i do tabeli WycenaMiesieczna w arkuszu Historia.
 ' Pliki s¹ czytane tylko lokalnie - nic nie jest nigdzie wysy³ane.
 ' ---------------------------------------------------------------------------
+Public Const HIST_SHEET As String = "Historia"
+Private Const OPS_TABLE As String = "OperacjeHistoria"
+Private Const VAL_TABLE As String = "WycenaMiesieczna"
+' Pozycje w tablicy operacji (= kolejnoœæ kolumn tabeli OperacjeHistoria).
 Private Const EV_DATE As Long = 0
-Private Const EV_KEY As Long = 1
-Private Const EV_UNITS As Long = 2
-Private Const EV_CUR As Long = 3
-Private Const EV_CASH As Long = 4
-Private Const EV_DEP As Long = 5
-Private Const EV_SYM As Long = 6
-Private Const EV_PRICE As Long = 7
+Private Const EV_BROKER As Long = 1
+Private Const EV_TYPE As Long = 2
+Private Const EV_KEY As Long = 3
+Private Const EV_SYM As Long = 4
+Private Const EV_UNITS As Long = 5
+Private Const EV_CUR As Long = 6
+Private Const EV_CASH As Long = 7
+Private Const EV_DEP As Long = 8
+Private Const EV_PRICE As Long = 9
+Private Const EV_ID As Long = 10
+Private Const EV_COUNT As Long = 11
+Private evBroker As String
+Private evType As String
+Private evId As String
+Private evSeq As Long
 
 Public Sub OdtworzHistorie()
     Dim files As Variant, f As Variant
@@ -36,23 +51,30 @@ Public Sub OdtworzHistorie()
     Dim msg As String
     Dim dts() As Date, pxs() As Double, cnt As Long, fxCur As String
     Dim lastPoint As Variant
+    Dim nNew As Long
 
     files = Application.GetOpenFilename("Eksporty brokerów (*.csv;*.xlsx),*.csv;*.xlsx", , _
-            "Wybierz WSZYSTKIE pliki: CSV z Trading 212 i XLSX z XTB", , True)
-    If Not IsArray(files) Then Exit Sub
+            "Wybierz pliki z Trading 212 (CSV) i XTB (XLSX) - mog¹ byæ wszystkie naraz", , True)
 
     On Error GoTo Failed
     Application.ScreenUpdating = False
-    Set events = New Collection
-    For Each f In files
-        Application.StatusBar = "Czytanie " & Dir$(CStr(f)) & "..."
-        If LCase$(Right$(CStr(f), 4)) = ".csv" Then
-            nT = nT + ReadT212Events(CStr(f), events)
-        Else
-            nX = nX + ReadXtbEvents(CStr(f), events)
-        End If
-    Next f
-    If events.Count = 0 Then Err.Raise vbObjectError + 700, , "w wybranych plikach nie ma operacji."
+    If IsArray(files) Then
+        Set events = New Collection
+        For Each f In files
+            Application.StatusBar = "Czytanie " & Dir$(CStr(f)) & "..."
+            If LCase$(Right$(CStr(f), 4)) = ".csv" Then
+                nT = nT + ReadT212Events(CStr(f), events)
+            Else
+                nX = nX + ReadXtbEvents(CStr(f), events)
+            End If
+        Next f
+        nNew = StoreEvents(events)
+    Else
+        If MsgBox("Nie wybrano plików. Przeliczyæ historiê z operacji zapisanych wczeœniej w arkuszu Historia?", _
+                  vbQuestion + vbYesNo, "Historia portfela") <> vbYes Then GoTo Done
+    End If
+    Set events = LoadEvents()
+    If events.Count = 0 Then Err.Raise vbObjectError + 700, , "brak zapisanych operacji - wybierz pliki z eksportów."
 
     ' Zakres: od miesi¹ca pierwszej operacji do pierwszego prawdziwego zapisu historii.
     Set lo = GetHistoryTable()
@@ -168,8 +190,9 @@ Public Sub OdtworzHistorie()
     Application.StatusBar = False
     Application.ScreenUpdating = True
 
+    WriteValuationTable rowsOut
     msg = "Odtworzono " & rowsOut.Count & " punktów (koniec ka¿dego miesi¹ca od " & Format$(points(1), "mm.yyyy") & ")." & vbCrLf & _
-          "Operacje: Trading 212 - " & nT & ", XTB - " & nX & "." & vbCrLf
+          "Zapisane operacje: " & events.Count & " (nowe z tych plików: " & nNew & ")." & vbCrLf
     If rowsOut.Count > 0 Then
         msg = msg & vbCrLf & "Ostatni punkt (" & Format$(rowsOut(rowsOut.Count)(0), "dd.mm.yyyy") & "): wartoœæ " & _
               Format$(rowsOut(rowsOut.Count)(1), "#,##0.00") & " z³, wp³aty netto " & Format$(rowsOut(rowsOut.Count)(2), "#,##0.00") & " z³."
@@ -181,6 +204,9 @@ Public Sub OdtworzHistorie()
         Next key
     End If
     MsgBox msg, vbInformation, "Historia portfela"
+Done:
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
     Exit Sub
 
 Failed:
@@ -209,7 +235,145 @@ End Function
 Private Sub AddEvent(ByVal events As Collection, ByVal d As Date, ByVal key As String, ByVal units As Double, _
                      ByVal cur As String, ByVal cashDelta As Double, ByVal depDelta As Double, _
                      ByVal sym As String, ByVal pricePln As Double)
-    events.Add Array(d, key, units, UCase$(cur), cashDelta, depDelta, sym, pricePln)
+    ' Broker, typ i identyfikator ustawia czytaj¹cy plik (zmienne modu³u).
+    Dim ev(0 To 10) As Variant
+    evSeq = evSeq + 1
+    ev(EV_DATE) = d
+    ev(EV_BROKER) = evBroker
+    ev(EV_TYPE) = evType
+    ev(EV_KEY) = key
+    ev(EV_SYM) = sym
+    ev(EV_UNITS) = units
+    ev(EV_CUR) = UCase$(cur)
+    ev(EV_CASH) = cashDelta
+    ev(EV_DEP) = depDelta
+    ev(EV_PRICE) = pricePln
+    ev(EV_ID) = evId & "#" & evSeq
+    events.Add ev
+End Sub
+
+' Arkusz "Historia" (ukryty) z tabelami operacji i wyceny.
+Private Function HistorySheet() As Worksheet
+    Dim ws As Worksheet
+    On Error Resume Next
+    Set ws = ThisWorkbook.Worksheets(HIST_SHEET)
+    On Error GoTo 0
+    If ws Is Nothing Then
+        Set ws = ThisWorkbook.Worksheets.Add(After:=ThisWorkbook.Worksheets(ThisWorkbook.Worksheets.Count))
+        ws.Name = HIST_SHEET
+        ws.Range("A1").Value = "x"
+        ws.Range("A1").ClearContents
+    End If
+    ws.Visible = xlSheetHidden
+    Set HistorySheet = ws
+End Function
+
+Private Function OpsTable() As ListObject
+    Set OpsTable = EnsureTable(HistorySheet(), OPS_TABLE, "A1", Array("Data", "Broker", "Typ", "Instrument", "Symbol Yahoo", _
+                   "Jednostki", "Waluta", "Gotówka", "Wp³ata", "Cena PLN", "Klucz"))
+End Function
+
+' Dopisuje operacje, których jeszcze nie ma (po kluczu). Zwraca liczbê nowych.
+Private Function StoreEvents(ByVal events As Collection) As Long
+    Dim lo As ListObject
+    Dim keys As Object
+    Dim data As Variant
+    Dim out() As Variant
+    Dim ev As Variant
+    Dim i As Long, j As Long, n As Long, n0 As Long
+    Dim firstCell As Range
+
+    If events.Count = 0 Then Exit Function
+    Set lo = OpsTable()
+    Set keys = CreateObject("Scripting.Dictionary")
+    n0 = 0
+    If Not lo.DataBodyRange Is Nothing Then
+        data = lo.DataBodyRange.Value
+        For i = 1 To UBound(data, 1)
+            If Len(CStr(data(i, EV_ID + 1))) > 0 Then
+                keys(CStr(data(i, EV_ID + 1))) = True
+                n0 = i
+            End If
+        Next i
+    End If
+    ReDim out(1 To events.Count, 1 To EV_COUNT)
+    For Each ev In events
+        If Not keys.Exists(CStr(ev(EV_ID))) Then
+            keys(CStr(ev(EV_ID))) = True
+            n = n + 1
+            For j = 0 To EV_COUNT - 1
+                out(n, j + 1) = ev(j)
+            Next j
+        End If
+    Next ev
+    If n > 0 Then
+        Set firstCell = lo.HeaderRowRange.Cells(1, 1).Offset(n0 + 1, 0)
+        lo.Parent.Range(firstCell, firstCell.Offset(n - 1, EV_COUNT - 1)).Value = SliceRows(out, n)
+        lo.Resize lo.HeaderRowRange.Resize(n0 + n + 1)
+        lo.ListColumns(1).DataBodyRange.NumberFormat = "dd.mm.yyyy"
+    End If
+    StoreEvents = n
+End Function
+
+Private Function SliceRows(ByVal arr As Variant, ByVal n As Long) As Variant
+    Dim res() As Variant
+    Dim i As Long, j As Long
+    ReDim res(1 To n, 1 To UBound(arr, 2))
+    For i = 1 To n
+        For j = 1 To UBound(arr, 2)
+            res(i, j) = arr(i, j)
+        Next j
+    Next i
+    SliceRows = res
+End Function
+
+Private Function LoadEvents() As Collection
+    Dim lo As ListObject
+    Dim data As Variant
+    Dim i As Long, j As Long
+    Dim ev() As Variant
+    Set LoadEvents = New Collection
+    Set lo = OpsTable()
+    If lo.DataBodyRange Is Nothing Then Exit Function
+    data = lo.DataBodyRange.Value
+    For i = 1 To UBound(data, 1)
+        If IsDate(data(i, 1)) Then
+            ReDim ev(0 To EV_COUNT - 1)
+            For j = 0 To EV_COUNT - 1
+                ev(j) = data(i, j + 1)
+            Next j
+            ev(EV_DATE) = CDate(ev(EV_DATE))
+            ev(EV_KEY) = CStr(ev(EV_KEY))
+            ev(EV_SYM) = CStr(ev(EV_SYM))
+            ev(EV_CUR) = CStr(ev(EV_CUR))
+            ev(EV_UNITS) = NumVal(ev(EV_UNITS))
+            ev(EV_CASH) = NumVal(ev(EV_CASH))
+            ev(EV_DEP) = NumVal(ev(EV_DEP))
+            ev(EV_PRICE) = NumVal(ev(EV_PRICE))
+            LoadEvents.Add ev
+        End If
+    Next i
+End Function
+
+' Wynik wyceny (do wgl¹du) w arkuszu Historia.
+Private Sub WriteValuationTable(ByVal rowsOut As Collection)
+    Dim lo As ListObject
+    Dim out() As Variant
+    Dim i As Long
+    Set lo = EnsureTable(HistorySheet(), VAL_TABLE, "N1", Array("Koniec miesi¹ca", "Wartoœæ portfela", "Wp³aty netto"))
+    lo.Parent.Range(lo.HeaderRowRange.Cells(1, 1).Offset(1, 0), lo.HeaderRowRange.Cells(1, 3).Offset(2000, 0)).ClearContents
+    If rowsOut.Count = 0 Then Exit Sub
+    ReDim out(1 To rowsOut.Count, 1 To 3)
+    For i = 1 To rowsOut.Count
+        out(i, 1) = Int(CDbl(rowsOut(i)(0)))
+        out(i, 2) = rowsOut(i)(1)
+        out(i, 3) = rowsOut(i)(2)
+    Next i
+    lo.Resize lo.HeaderRowRange.Resize(rowsOut.Count + 1)
+    lo.DataBodyRange.Value = out
+    lo.ListColumns(1).DataBodyRange.NumberFormat = "mm.yyyy"
+    lo.ListColumns(2).DataBodyRange.NumberFormat = "#,##0.00"
+    lo.ListColumns(3).DataBodyRange.NumberFormat = "#,##0.00"
 End Sub
 
 ' Trading 212: CSV z historii konta.
@@ -244,6 +408,11 @@ Private Function ReadT212Events(ByVal path As String, ByVal events As Collection
             shares = NumVal(CsvField(fields, col, "No. of shares"))
             key = "T:" & ticker
             sym = T212Symbol(ticker, priceCur)
+            evBroker = "Trading 212"
+            evType = CsvField(fields, col, "Action")
+            evId = "T212|" & CsvField(fields, col, "Action") & "|" & CsvField(fields, col, "Time (UTC)") & "|" & ticker & "|" & _
+                   CsvField(fields, col, "Total") & "|" & CsvField(fields, col, "No. of shares") & "|" & CsvField(fields, col, "ID")
+            evSeq = 0
 
             If InStr(action, "buy") > 0 And Len(ticker) > 0 Then
                 AddEvent events, d, key, shares, totalCur, -Abs(total), 0, sym, IIf(shares > 0 And totalCur = "PLN", Abs(total) / shares, 0)
@@ -332,6 +501,10 @@ Private Function ReadXtbEvents(ByVal path As String, ByVal events As Collection)
                 amount = NumVal(data(r, colIx("Amount")))
                 xtbTicker = XField(data, r, colIx, "Ticker")
                 comment = XField(data, r, colIx, "Comment")
+                evBroker = "XTB"
+                evType = opType
+                evId = "XTB|" & XField(data, r, colIx, "ID") & "|" & XField(data, r, colIx, "Product") & "|" & Format$(CDate(t), "yyyymmddhhnnss") & "|" & CStr(amount)
+                evSeq = 0
                 Select Case LCase$(opType)
                     Case "stock purchase", "etf purchase"
                         units = XtbUnits(comment)

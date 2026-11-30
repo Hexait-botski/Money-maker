@@ -96,10 +96,12 @@ Wymaga jednorazowo: *Plik → Opcje → Centrum zaufania → Ustawienia Centrum 
 
 ## Historia sprzed pierwszego zapisu
 
-Przycisk **ODTWÓRZ HISTORIĘ** (arkusz Analiza, makro `OdtworzHistorie`): wybierasz wszystkie eksporty
-(CSV z Trading 212 i XLSX z XTB), a makro na koniec każdego miesiąca liczy wartość portfela
-(jednostki z transakcji × kurs zamknięcia z Yahoo w PLN + gotówka) i wpłaty netto, i wstawia te punkty
-do `HistoriaPortfela` (godzina 23:59 oznacza punkt odtworzony; ponowne uruchomienie je zastępuje).
+Przycisk **HISTORIA Z PLIKÓW** (arkusz Analiza, makro `OdtworzHistorie`): wybierasz eksporty (CSV z Trading 212,
+XLSX z XTB; można wszystkie naraz albo po kolei). Operacje zapisują się w ukrytym arkuszu **Historia**
+(tabela `OperacjeHistoria`); kolejne pliki są dopisywane, powtórzone operacje pomijane. Wycena zawsze
+liczy się ze wszystkich zapisanych operacji: na koniec każdego miesiąca jednostki × kurs zamknięcia z Yahoo
+(w PLN) + gotówka, oraz wpłaty netto. Wynik trafia do `HistoriaPortfela` (godzina 23:59 = punkt odtworzony)
+i do tabeli `WycenaMiesieczna` w arkuszu Historia. Bez wybierania plików makro przelicza z zapisanych operacji.
 Pliki są czytane tylko lokalnie.
 
 ## Dywidendy i podatek Belki

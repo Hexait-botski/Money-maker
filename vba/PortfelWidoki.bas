@@ -66,7 +66,7 @@ Public Sub SetupButtons(Optional ByVal fromCode As Boolean = False)
               ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("E4").Left, ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("B1").Top + 4, 150, "RefreshPortfolio"
     AddButton ThisWorkbook.Worksheets(ANALYSIS_SHEET), "btnAnalysisToDashboard", "DASHBOARD", _
               ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("E4").Left + 160, ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("B1").Top + 4, 110, "GoToDashboard", False
-    AddButton ThisWorkbook.Worksheets(ANALYSIS_SHEET), "btnRebuildHistory", "ODTWÓRZ HISTORIÊ", _
+    AddButton ThisWorkbook.Worksheets(ANALYSIS_SHEET), "btnRebuildHistory", "HISTORIA Z PLIKÓW", _
               ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("E4").Left + 280, ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("B1").Top + 4, 150, "OdtworzHistorie", False
     AddButton ThisWorkbook.Worksheets(DIVIDEND_SHEET), "btnSyncDividends", "POBIERZ DYWIDENDY", _
               ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("E1").Left, ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("B1").Top + 4, 150, "SyncDividendsNow", True
@@ -659,9 +659,7 @@ Public Sub BuildDashboard(Optional ByVal fromCode As Boolean = False)
                 .HasLegend = True
                 StyleChartDark co.Chart, "Wartoœæ portfela a wp³aty"
                 On Error Resume Next
-                .Axes(xlCategory).CategoryType = xlTimeScale
-                .Axes(xlCategory).BaseUnit = xlDays
-                .Axes(xlCategory).TickLabels.NumberFormat = "dd.mm"
+                SetDateAxis co.Chart
                 .Axes(xlValue).TickLabels.NumberFormat = "#,##0"
                 On Error GoTo 0
             End With
