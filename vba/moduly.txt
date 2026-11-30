@@ -3,5 +3,6 @@ PortfelKursy
 PortfelTransakcje
 PortfelWidoki
 PortfelAnaliza
+PortfelHistoria
 PortfelDywidendy
 PortfelImport

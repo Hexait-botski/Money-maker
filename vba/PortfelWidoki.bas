@@ -66,6 +66,8 @@ Public Sub SetupButtons(Optional ByVal fromCode As Boolean = False)
               ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("E4").Left, ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("B1").Top + 4, 150, "RefreshPortfolio"
     AddButton ThisWorkbook.Worksheets(ANALYSIS_SHEET), "btnAnalysisToDashboard", "DASHBOARD", _
               ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("E4").Left + 160, ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("B1").Top + 4, 110, "GoToDashboard", False
+    AddButton ThisWorkbook.Worksheets(ANALYSIS_SHEET), "btnRebuildHistory", "ODTWÓRZ HISTORIÊ", _
+              ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("E4").Left + 280, ThisWorkbook.Worksheets(ANALYSIS_SHEET).Range("B1").Top + 4, 150, "OdtworzHistorie", False
     AddButton ThisWorkbook.Worksheets(DIVIDEND_SHEET), "btnSyncDividends", "POBIERZ DYWIDENDY", _
               ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("E1").Left, ThisWorkbook.Worksheets(DIVIDEND_SHEET).Range("B1").Top + 4, 150, "SyncDividendsNow", True
     AddButton ThisWorkbook.Worksheets(DIVIDEND_SHEET), "btnDividendsToDashboard", "DASHBOARD", _

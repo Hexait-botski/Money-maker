@@ -93,10 +93,14 @@ Public Sub SetupAnalysisSheet(Optional ByVal fromCode As Boolean = False)
         SetF2 .Range("B4"), SummaryFormula()
 
         ' Ustawienia: nazwy i symbole Yahoo indeksów.
+        .Columns("K").ColumnWidth = 12
         .Range("I6").Value = "Porównanie z"
-        .Range("J6").Value = "Symbol Yahoo"
-        .Range("I6:J6").Font.Size = 9
-        .Range("I6:J6").Font.Color = C_MUTED
+        .Range("J6").Value = "Symbol"
+        .Range("K6").Value = "ród³o danych"
+        .Range("I6:K6").Font.Size = 9
+        .Range("I6:K6").Font.Color = C_MUTED
+        .Range("K7:K8").Font.Size = 9
+        .Range("K7:K8").Font.Color = C_MUTED
         For r = 0 To 1
             .Cells(SET_ROW + r, "I").Value = keepSet(r * 2)
             .Cells(SET_ROW + r, "J").NumberFormat = "@"
@@ -107,7 +111,7 @@ Public Sub SetupAnalysisSheet(Optional ByVal fromCode As Boolean = False)
             .Borders.Color = C_BORDER
         End With
         .Range("I9").Value = "Po zmianie kliknij AKTUALIZUJ KURSY."
-        .Range("I10").Value = "Np. WIG20.WA, ^NDX, ^STOXX50E."
+        .Range("I10").Value = "Np. WIG20.WA, ^NDX, ^STOXX50E albo stooq:wig."
         .Range("I9:I10").Font.Size = 8
         .Range("I9:I10").Font.Color = C_MUTED
 
@@ -124,8 +128,8 @@ Public Sub SetupAnalysisSheet(Optional ByVal fromCode As Boolean = False)
         SetF2 .Cells(CMP_ROW + 2, "D"), LastOf("Gdyby w B1")
         SetF2 .Cells(CMP_ROW + 3, "D"), LastOf("Gdyby w B2")
         .Cells(CMP_ROW + 1, "E").Value = "-"
-        SetF2 .Cells(CMP_ROW + 2, "E"), "=IFERROR(D" & (CMP_ROW + 1) & "-D" & (CMP_ROW + 2) & ",""-"")"
-        SetF2 .Cells(CMP_ROW + 3, "E"), "=IFERROR(D" & (CMP_ROW + 1) & "-D" & (CMP_ROW + 3) & ",""-"")"
+        SetF2 .Cells(CMP_ROW + 2, "E"), "=IF(AND(ISNUMBER(D" & (CMP_ROW + 1) & "),ISNUMBER(D" & (CMP_ROW + 2) & ")),D" & (CMP_ROW + 1) & "-D" & (CMP_ROW + 2) & ",""-"")"
+        SetF2 .Cells(CMP_ROW + 3, "E"), "=IF(AND(ISNUMBER(D" & (CMP_ROW + 1) & "),ISNUMBER(D" & (CMP_ROW + 3) & ")),D" & (CMP_ROW + 1) & "-D" & (CMP_ROW + 3) & ",""-"")"
         StyleTableBody .Range(.Cells(CMP_ROW + 1, "B"), .Cells(CMP_ROW + 3, "E"))
         .Range(.Cells(CMP_ROW + 1, "B"), .Cells(CMP_ROW + 3, "B")).Font.Bold = True
         .Range(.Cells(CMP_ROW + 1, "C"), .Cells(CMP_ROW + 3, "E")).HorizontalAlignment = xlRight
@@ -263,8 +267,8 @@ Public Function SetupHistoryColumns() As ListObject
         Array("Cena B2", BenchPriceFormula(3), "#,##0.00"), _
         Array("Stopa B1", "=IFERROR([@[Cena B1]]/INDEX([Cena B1],1)-1,NA())", "0.00%"), _
         Array("Stopa B2", "=IFERROR([@[Cena B2]]/INDEX([Cena B2],1)-1,NA())", "0.00%"), _
-        Array("Gdyby w B1", "=IFERROR(" & Replace(units, "#CENA#", "Cena B1") & "*[@[Cena B1]],NA())", "#,##0.00"), _
-        Array("Gdyby w B2", "=IFERROR(" & Replace(units, "#CENA#", "Cena B2") & "*[@[Cena B2]],NA())", "#,##0.00"))
+        Array("Gdyby w B1", "=IF(ISNUMBER([@[Cena B1]]),IFERROR(" & Replace(units, "#CENA#", "Cena B1") & "*[@[Cena B1]],NA()),NA())", "#,##0.00"), _
+        Array("Gdyby w B2", "=IF(ISNUMBER([@[Cena B2]]),IFERROR(" & Replace(units, "#CENA#", "Cena B2") & "*[@[Cena B2]],NA()),NA())", "#,##0.00"))
 
     want = 3 + UBound(specs) - LBound(specs) + 1
     ' Odetnij nadmiarowe kolumny (np. z poprzedniej wersji).
@@ -379,6 +383,7 @@ Public Function SyncBenchmarks(Optional ByVal showMessage As Boolean = False) As
     Dim okAny As Boolean
     Dim errText As String
     Dim ser(1 To 2) As Variant
+    Dim srcName As String
 
     On Error GoTo Failed
     Set lo = EnsureBenchmarkTable()
@@ -404,7 +409,9 @@ Public Function SyncBenchmarks(Optional ByVal showMessage As Boolean = False) As
     Set allDates = CreateObject("Scripting.Dictionary")
     For j = 1 To 2
         Application.StatusBar = "Pobieranie notowañ indeksu " & syms(j) & "..."
-        If GetSeriesInPLN(syms(j), startDate, dts, pxs, cnt(j)) Then
+        srcName = GetBenchSeries(syms(j), startDate, dts, pxs, cnt(j))
+        If Not ws Is Nothing Then ws.Cells(SET_ROW + j - 1, "K").Value = IIf(Len(srcName) > 0, srcName, "brak danych")
+        If Len(srcName) > 0 Then
             ser(j) = Array(dts, pxs)
             For k = 1 To cnt(j)
                 allDates(CLng(dts(k))) = True
@@ -456,7 +463,7 @@ Failed:
 End Function
 
 ' Dzienne zamkniêcia w PLN (dla walut obcych mno¿one przez kurs z tego samego lub wczeœniejszego dnia).
-Private Function GetSeriesInPLN(ByVal symbol As String, ByVal fromDate As Date, ByRef dts() As Date, _
+Public Function GetSeriesInPLN(ByVal symbol As String, ByVal fromDate As Date, ByRef dts() As Date, _
                                 ByRef pxs() As Double, ByRef cnt As Long) As Boolean
     Dim cur As String
     Dim fxD() As Date, fxP() As Double, fxCnt As Long
@@ -478,7 +485,7 @@ Private Function GetSeriesInPLN(ByVal symbol As String, ByVal fromDate As Date, 
 End Function
 
 ' Ostatnia znana wartoœæ z dnia d lub wczeœniej (daty rosn¹co); 0 gdy brak.
-Private Function PriceAt(ByVal dts As Variant, ByVal pxs As Variant, ByVal cnt As Long, ByVal d As Date) As Double
+Public Function PriceAt(ByVal dts As Variant, ByVal pxs As Variant, ByVal cnt As Long, ByVal d As Date) As Double
     Dim k As Long
     For k = 1 To cnt
         If Int(CDbl(dts(k))) > Int(CDbl(d)) Then Exit For
@@ -536,6 +543,7 @@ Public Function GetYahooSeries(ByVal symbol As String, ByVal fromDate As Date, B
     End If
     body = CStr(http.ResponseText)
     quoteCurrency = YahooQuoteJsonString(body, "currency")
+    If Len(quoteCurrency) = 0 And UCase$(Right$(symbol, 3)) = ".WA" Then quoteCurrency = "PLN"
     divisor = 1
     If quoteCurrency = "GBp" Or quoteCurrency = "GBX" Or quoteCurrency = "GBPX" Then
         divisor = 100
@@ -569,4 +577,68 @@ Public Function GetYahooSeries(ByVal symbol As String, ByVal fromDate As Date, B
 Fail:
     YahooQuoteLastError = "B³¹d pobierania " & symbol & ": " & Err.Description
     GetYahooSeries = False
+End Function
+
+' Notowania indeksu w PLN: najpierw Yahoo, potem Stooq (indeksy GPW, np. WIG).
+' Symbol "stooq:xxx" = od razu Stooq. Zwraca nazwê Ÿród³a albo "" gdy brak danych.
+Private Function GetBenchSeries(ByVal symbol As String, ByVal fromDate As Date, ByRef dts() As Date, _
+                                ByRef pxs() As Double, ByRef cnt As Long) As String
+    Dim stooqSym As String
+    If LCase$(Left$(symbol, 6)) = "stooq:" Then
+        stooqSym = LCase$(Mid$(symbol, 7))
+    Else
+        If GetSeriesInPLN(symbol, fromDate, dts, pxs, cnt) Then
+            GetBenchSeries = "Yahoo"
+            Exit Function
+        End If
+        If UCase$(Right$(symbol, 3)) = ".WA" Then stooqSym = LCase$(Left$(symbol, Len(symbol) - 3))
+        If UCase$(symbol) = "^WIG" Or UCase$(symbol) = "WIG" Then stooqSym = "wig"
+    End If
+    If Len(stooqSym) > 0 Then
+        If GetStooqSeries(stooqSym, fromDate, dts, pxs, cnt) Then GetBenchSeries = "Stooq"
+    End If
+End Function
+
+' Dzienne zamkniêcia ze stooq.pl (CSV: Data,Otwarcie,Najwyzszy,Najnizszy,Zamkniecie,...), w PLN.
+Public Function GetStooqSeries(ByVal stooqSym As String, ByVal fromDate As Date, ByRef dts() As Date, _
+                               ByRef pxs() As Double, ByRef cnt As Long) As Boolean
+    Dim http As Object
+    Dim body As String
+    Dim lines As Variant, parts As Variant
+    Dim k As Long
+    Dim d As Date
+
+    cnt = 0
+    ReDim dts(1 To 1)
+    ReDim pxs(1 To 1)
+    On Error GoTo Fail
+    Set http = CreateObject("WinHttp.WinHttpRequest.5.1")
+    http.Open "GET", "https://stooq.pl/q/d/l/?s=" & stooqSym & "&d1=" & Format$(fromDate, "yyyymmdd") & _
+              "&d2=" & Format$(Date, "yyyymmdd") & "&i=d", False
+    http.SetRequestHeader "User-Agent", "Mozilla/5.0"
+    http.SetTimeouts 5000, 5000, 15000, 15000
+    http.Send
+    If http.Status <> 200 Then Exit Function
+    body = CStr(http.ResponseText)
+    lines = Split(Replace(body, vbCr, ""), vbLf)
+    If UBound(lines) < 1 Then Exit Function
+    ReDim dts(1 To UBound(lines) + 1)
+    ReDim pxs(1 To UBound(lines) + 1)
+    For k = 1 To UBound(lines)
+        parts = Split(CStr(lines(k)), ",")
+        If UBound(parts) >= 4 Then
+            If Len(parts(0)) = 10 Then
+                d = DateSerial(Val(Left$(parts(0), 4)), Val(Mid$(parts(0), 6, 2)), Val(Mid$(parts(0), 9, 2)))
+                If Val(parts(4)) > 0 Then
+                    cnt = cnt + 1
+                    dts(cnt) = d
+                    pxs(cnt) = Val(parts(4))
+                End If
+            End If
+        End If
+    Next k
+    GetStooqSeries = (cnt > 0)
+    Exit Function
+Fail:
+    GetStooqSeries = False
 End Function

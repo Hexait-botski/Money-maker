@@ -8,13 +8,14 @@ portfela nie jest tu przechowywany (patrz `.gitignore`).
 
 ## Zawartość
 
-Kod VBA jest podzielony na 6 modułów (każdy poniżej limitu ok. 64 KB na moduł):
+Kod VBA jest podzielony na 7 modułów (każdy poniżej limitu ok. 64 KB na moduł):
 
 | Plik | Opis |
 |---|---|
 | `vba/PortfelKursy.bas` | Ustawienia (stałe, kolory), kursy z Yahoo, aktualizacja przy otwarciu, historia portfela. |
 | `vba/PortfelTransakcje.bas` | Arkusz „Nowe transakcje”, zapis do rejestru, dodawanie nowych instrumentów. |
 | `vba/PortfelWidoki.bas` | Instalator, Dashboard, arkusz Dane, przyciski, motyw. |
+| `vba/PortfelHistoria.bas` | Odtworzenie historii wartości portfela z eksportów brokerów. |
 | `vba/PortfelAnaliza.bas` | Arkusz Analiza: porównanie z S&P 500 i WIG, notowania indeksów z Yahoo. |
 | `vba/PortfelDywidendy.bas` | Arkusz Dywidendy, automat dywidend z Yahoo, szacunek podatku Belki. |
 | `vba/PortfelImport.bas` | Import historii z Trading 212 (CSV) i XTB (XLSX). |
@@ -92,6 +93,14 @@ Wymaga jednorazowo: *Plik → Opcje → Centrum zaufania → Ustawienia Centrum 
 - Na górze jedno zdanie z wnioskiem, pod nim tabela porównania, wykres zwrotu od początku i tabela
   okres po okresie (miesiąc albo rok, komórka `G33`).
 - Analiza obejmuje okres od pierwszego wpisu w historii (19.11.2026); wcześniejszej historii wartości nie ma.
+
+## Historia sprzed pierwszego zapisu
+
+Przycisk **ODTWÓRZ HISTORIĘ** (arkusz Analiza, makro `OdtworzHistorie`): wybierasz wszystkie eksporty
+(CSV z Trading 212 i XLSX z XTB), a makro na koniec każdego miesiąca liczy wartość portfela
+(jednostki z transakcji × kurs zamknięcia z Yahoo w PLN + gotówka) i wpłaty netto, i wstawia te punkty
+do `HistoriaPortfela` (godzina 23:59 oznacza punkt odtworzony; ponowne uruchomienie je zastępuje).
+Pliki są czytane tylko lokalnie.
 
 ## Dywidendy i podatek Belki
 
