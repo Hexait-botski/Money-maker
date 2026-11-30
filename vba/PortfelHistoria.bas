@@ -6,14 +6,14 @@ Option Explicit
 ' Na koniec ka¿dego miesi¹ca (od pierwszej wp³aty do pierwszego zapisu historii):
 '   wartoœæ = liczba jednostek z transakcji × kurs zamkniêcia z Yahoo (w PLN) + gotówka,
 '   wp³aty netto = wp³aty - wyp³aty (wydatki kart¹ jak wyp³aty, cashback jak wp³ata).
-' Operacje z wczytanych plików zapisuj¹ siê w ukrytym arkuszu "Historia"
+' Operacje z wczytanych plików zapisuj¹ siê w ukrytym arkuszu "Historia operacji"
 ' (tabela OperacjeHistoria) - kolejne pliki s¹ dopisywane, powtórzone operacje
 ' pomijane. Wycena zawsze liczy siê ze WSZYSTKICH zapisanych operacji.
 ' Punkty trafiaj¹ do tabeli HistoriaPortfela (godzina 23:59 = punkt odtworzony)
 ' i do tabeli WycenaMiesieczna w arkuszu Historia.
 ' Pliki s¹ czytane tylko lokalnie - nic nie jest nigdzie wysy³ane.
 ' ---------------------------------------------------------------------------
-Public Const HIST_SHEET As String = "Historia"
+Public Const HIST_SHEET As String = "Historia operacji"   ' "Historia" jest nazw¹ zastrze¿on¹ w Excelu
 Private Const OPS_TABLE As String = "OperacjeHistoria"
 Private Const VAL_TABLE As String = "WycenaMiesieczna"
 ' Pozycje w tablicy operacji (= kolejnoœæ kolumn tabeli OperacjeHistoria).
@@ -284,9 +284,16 @@ Private Function HistorySheet() As Worksheet
     On Error GoTo 0
     If ws Is Nothing Then
         Set ws = ThisWorkbook.Worksheets.Add(After:=ThisWorkbook.Worksheets(ThisWorkbook.Worksheets.Count))
+        On Error Resume Next
         ws.Name = HIST_SHEET
-        ws.Range("A1").Value = "x"
-        ws.Range("A1").ClearContents
+        If Err.Number <> 0 Then
+            On Error GoTo 0
+            Application.DisplayAlerts = False
+            ws.Delete
+            Application.DisplayAlerts = True
+            Err.Raise vbObjectError + 710, , "nie uda³o siê utworzyæ arkusza """ & HIST_SHEET & """."
+        End If
+        On Error GoTo 0
     End If
     ws.Visible = xlSheetHidden
     Set HistorySheet = ws
