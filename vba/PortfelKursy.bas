@@ -4,6 +4,7 @@ Option Explicit
 Public Const YAHOO_QUOTE_ROOT As String = "https://query1.finance.yahoo.com/v8/finance/chart/"
 Public YahooQuoteLastError As String
 Public InstallStep As String
+Public YahooLastPrevClose As Double     ' poprzednie zamkniêcie z ostatniego GetYahooQuote
 
 #If VBA7 Then
 Public Declare PtrSafe Sub Sleep Lib "kernel32" (ByVal dwMilliseconds As Long)
@@ -121,6 +122,7 @@ Public Function GetYahooQuote(ByVal symbol As String, ByRef price As Double, _
     Dim urlSymbol As String
 
     YahooQuoteLastError = vbNullString
+    YahooLastPrevClose = 0
     On Error GoTo NoQuote
     urlSymbol = Replace(symbol, "=", "%3D")
     Set http = CreateObject("WinHttp.WinHttpRequest.5.1")
@@ -146,6 +148,12 @@ Public Function GetYahooQuote(ByVal symbol As String, ByRef price As Double, _
     End If
 
     price = CDbl(p)
+    ' Poprzednie zamkniêcie (do zmiany z ostatniej sesji).
+    If Not IsEmpty(YahooQuoteJsonNumber(body, "previousClose")) Then
+        YahooLastPrevClose = YahooQuoteJsonNumber(body, "previousClose")
+    ElseIf Not IsEmpty(YahooQuoteJsonNumber(body, "chartPreviousClose")) Then
+        YahooLastPrevClose = YahooQuoteJsonNumber(body, "chartPreviousClose")
+    End If
     quoteCurrency = c
     quoteTime = DateAdd("s", CDbl(t), DateSerial(1970, 1, 1))
     GetYahooQuote = (price > 0)
@@ -232,6 +240,7 @@ Public Function UpdatePortfolioQuotes(ByVal showMessage As Boolean) As Long
         symbol = Trim$(CStr(ws.Cells(rowNum, "S").Value))
         expectedCurrency = Trim$(CStr(ws.Cells(rowNum, "F").Value))
         ws.Cells(rowNum, "T").ClearContents
+        ws.Cells(rowNum, "Y").ClearContents
         ws.Cells(rowNum, "U").ClearContents
 
         If Len(symbol) > 0 Then
@@ -246,6 +255,7 @@ Public Function UpdatePortfolioQuotes(ByVal showMessage As Boolean) As Long
 
                 If StrComp(quoteCurrency, expectedCurrency, vbTextCompare) = 0 Then
                     ws.Cells(rowNum, "T").Value = price
+                    If YahooLastPrevClose > 0 Then ws.Cells(rowNum, "Y").Value = IIf(inPence, YahooLastPrevClose / 100, YahooLastPrevClose)
                     ws.Cells(rowNum, "U").Value = stamp
                     ws.Cells(rowNum, "U").NumberFormat = "dd.mm.yyyy hh:mm"
                     ' STOCKHISTORY podaje spó³ki z Londynu w tej samej jednostce co gie³da,

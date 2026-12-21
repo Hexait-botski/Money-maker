@@ -6,4 +6,5 @@ PortfelAnaliza
 PortfelHistoria
 PortfelDywidendy
 PortfelSpolka
+PortfelSzczegoly
 PortfelImport

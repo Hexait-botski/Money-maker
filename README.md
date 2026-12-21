@@ -8,7 +8,7 @@ portfela nie jest tu przechowywany (patrz `.gitignore`).
 
 ## Zawartość
 
-Kod VBA jest podzielony na 8 modułów (każdy poniżej limitu ok. 64 KB na moduł):
+Kod VBA jest podzielony na 9 modułów (każdy poniżej limitu ok. 64 KB na moduł):
 
 | Plik | Opis |
 |---|---|
@@ -16,6 +16,7 @@ Kod VBA jest podzielony na 8 modułów (każdy poniżej limitu ok. 64 KB na modu
 | `vba/PortfelTransakcje.bas` | Arkusz „Nowe transakcje”, zapis do rejestru, dodawanie nowych instrumentów. |
 | `vba/PortfelWidoki.bas` | Instalator, Dashboard, arkusz Dane, przyciski, motyw. |
 | `vba/PortfelHistoria.bas` | Odtworzenie historii wartości portfela z eksportów brokerów. |
+| `vba/PortfelSzczegoly.bas` | Arkusz Szczegóły: ostatnia sesja, mapa portfela, skąd zysk, sektory i kraje. |
 | `vba/PortfelSpolka.bas` | Arkusz Sprawdź spółkę: analiza akcji i ETF-ów (zwroty, spadki, dywidendy). |
 | `vba/PortfelAnaliza.bas` | Arkusz Analiza: porównanie z S&P 500 i WIG, notowania indeksów z Yahoo. |
 | `vba/PortfelDywidendy.bas` | Arkusz Dywidendy, automat dywidend z Yahoo, szacunek podatku Belki. |
@@ -108,6 +109,16 @@ liczy się ze wszystkich zapisanych operacji: na koniec każdego miesiąca jedno
 (w PLN) + gotówka, oraz wpłaty netto. Wynik trafia do `HistoriaPortfela` (godzina 23:59 = punkt odtworzony)
 i do tabeli `WycenaMiesieczna` w arkuszu Historia operacji. Bez wybierania plików makro przelicza z zapisanych operacji.
 Pliki są czytane tylko lokalnie.
+
+## Szczegóły portfela (arkusz Szczegóły)
+
+Przycisk SZCZEGÓŁY na Dashboardzie (moduł `PortfelSzczegoly`); wszystko formułami, odświeża się przy aktualizacji kursów:
+- **Ostatnia sesja:** zmiana portfela w zł i % od poprzedniego zamknięcia (Yahoo `previousClose`, zapisywane w
+  `Notowania!Y`) i po 3 pozycje, które najbardziej zyskały i straciły.
+- **Mapa portfela:** kafelki od największej pozycji (z udziałem), kolor wg zwrotu od zakupu.
+- **Skąd zysk:** dla portfela i każdej pozycji: koszt, wartość, zysk z kursu (z walutą), otrzymane dywidendy, razem.
+- **Sektory i kraje:** tabela `SektoryKraje` wypełniana wstępnie (popularne spółki, giełda), do poprawienia ręcznie;
+  podział wartości portfela wg sektora i kraju. Nowe pozycje: przycisk DOPISZ NOWE SPÓŁKI.
 
 ## Kalendarz dywidend i cel (arkusz Dywidendy, kolumny O:Q)
 

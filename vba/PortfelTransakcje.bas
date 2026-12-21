@@ -573,6 +573,9 @@ Public Sub SetupQuotesSheet(Optional ByVal fromCode As Boolean = False)
 
     Set ws = ThisWorkbook.Worksheets("Notowania")
     ws.Range("X6").Value = "Dzielnik STOCKHISTORY (100 = pensy)"
+    ws.Range("Y6").Value = "Poprzednie zamkniêcie (Yahoo)"
+    ws.Range("Y6").Font.Bold = True
+    ws.Range("Y6").WrapText = True
     ws.Range("X6").Font.Bold = True
     ws.Range("X6").WrapText = True
 
