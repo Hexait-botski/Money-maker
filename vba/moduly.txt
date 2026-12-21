@@ -5,5 +5,4 @@ PortfelWidoki
 PortfelAnaliza
 PortfelHistoria
 PortfelDywidendy
-PortfelObligacje
 PortfelImport

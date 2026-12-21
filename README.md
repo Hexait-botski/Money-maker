@@ -8,7 +8,7 @@ portfela nie jest tu przechowywany (patrz `.gitignore`).
 
 ## Zawartość
 
-Kod VBA jest podzielony na 8 modułów (każdy poniżej limitu ok. 64 KB na moduł):
+Kod VBA jest podzielony na 7 modułów (każdy poniżej limitu ok. 64 KB na moduł):
 
 | Plik | Opis |
 |---|---|
@@ -16,7 +16,6 @@ Kod VBA jest podzielony na 8 modułów (każdy poniżej limitu ok. 64 KB na modu
 | `vba/PortfelTransakcje.bas` | Arkusz „Nowe transakcje”, zapis do rejestru, dodawanie nowych instrumentów. |
 | `vba/PortfelWidoki.bas` | Instalator, Dashboard, arkusz Dane, przyciski, motyw. |
 | `vba/PortfelHistoria.bas` | Odtworzenie historii wartości portfela z eksportów brokerów. |
-| `vba/PortfelObligacje.bas` | Arkusz Obligacje: obligacje skarbowe, wycena i wcześniejszy wykup. |
 | `vba/PortfelAnaliza.bas` | Arkusz Analiza: porównanie z S&P 500 i WIG, notowania indeksów z Yahoo. |
 | `vba/PortfelDywidendy.bas` | Arkusz Dywidendy, automat dywidend z Yahoo, szacunek podatku Belki. |
 | `vba/PortfelImport.bas` | Import historii z Trading 212 (CSV) i XTB (XLSX). |
@@ -108,16 +107,6 @@ liczy się ze wszystkich zapisanych operacji: na koniec każdego miesiąca jedno
 (w PLN) + gotówka, oraz wpłaty netto. Wynik trafia do `HistoriaPortfela` (godzina 23:59 = punkt odtworzony)
 i do tabeli `WycenaMiesieczna` w arkuszu Historia operacji. Bez wybierania plików makro przelicza z zapisanych operacji.
 Pliki są czytane tylko lokalnie.
-
-## Obligacje
-
-Arkusz **Obligacje** (moduł `PortfelObligacje`, na Dashboardzie tylko przycisk OBLIGACJE): detaliczne obligacje
-skarbowe OTS, ROR, DOR, TOS, COI, EDO, ROS, ROD. Wpisujesz serię, datę zakupu, liczbę sztuk, rachunek,
-oprocentowanie 1. okresu i marżę; makro liczy wartość dziś, odsetki naliczone i wypłacone (netto), oprocentowanie
-bieżące, wartość przy wcześniejszym wykupie (opłata najwyżej do wysokości odsetek, Belka 19%, IKE/IKZE bez podatku)
-i datę wykupu. Inflację (r/r, GUS) i stopę referencyjną NBP wpisuje się w tabelach pod listą obligacji; dla roku
-odsetkowego bierze się inflację z miesiąca dwa miesiące przed jego początkiem. Przeliczenie: przycisk PRZELICZ
-oraz każda aktualizacja kursów.
 
 ## Dywidendy i podatek Belki
 

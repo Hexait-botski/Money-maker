@@ -1,6 +1,6 @@
 # Plan dalszych prac
 
-## 1. Arkusz „Obligacje” – zrobione (moduł PortfelObligacje)
+## 1. Arkusz „Obligacje” (najpierw)
 
 Tylko detaliczne obligacje skarbowe (EDO, COI, TOS, ROR, DOR, ROS, ROD). Osobny arkusz;
 na Dashboardzie wyłącznie przycisk OBLIGACJE, bez liczb z obligacji.
