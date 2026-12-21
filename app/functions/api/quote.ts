@@ -15,7 +15,8 @@ export async function handleQuote(request: Request, ctx: { waitUntil(p: Promise<
     const quotes: Record<string, unknown> = {};
     await Promise.all(
       symbols.map(async (s) => {
-        const r = await fetchChart(s, 'range=5d&interval=1d');
+        // range=1d: previousClose / chartPreviousClose = zamknięcie poprzedniej sesji.
+        const r = await fetchChart(s, 'range=1d&interval=1d');
         if (!r || !(r.meta.regularMarketPrice! > 0)) return;
         const { currency, factor } = normalize(r.meta.currency);
         const prev = r.meta.previousClose ?? r.meta.chartPreviousClose;
