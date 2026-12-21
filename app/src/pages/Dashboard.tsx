@@ -3,6 +3,7 @@ import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip,
 import type { PortfolioState } from '../usePortfolio';
 import type { Breakdown, HistoryPoint, Position } from '../portfolio/engine';
 import { fmtDate, fmtMonth, fmtPct, fmtPln, fmtPln0, fmtSignedPct, fmtSignedPln, fmtUnits, signClass } from '../lib/format';
+import Kpi from '../components/Kpi';
 
 const COLORS = ['#60a5fa', '#a78bfa', '#34d399', '#fbbf24', '#f472b6', '#22d3ee', '#fb923c', '#94a3b8'];
 type Range = '3M' | '1R' | '3L' | 'ALL';
@@ -13,15 +14,6 @@ const RANGES: { id: Range; label: string; days: number }[] = [
   { id: 'ALL', label: 'Całość', days: 100000 },
 ];
 
-function Kpi({ label, value, sub, cls, hero }: { label: string; value: string; sub?: string; cls?: string; hero?: boolean }) {
-  return (
-    <div className={`kpi${hero ? ' hero' : ''}`}>
-      <div className="label">{label}</div>
-      <div className={`value ${cls ?? ''}`}>{value}</div>
-      {sub && <div className="sub">{sub}</div>}
-    </div>
-  );
-}
 
 /** Rzadsze punkty przy długim okresie (wykres pozostaje lekki). */
 function thin(points: HistoryPoint[], max = 400): HistoryPoint[] {

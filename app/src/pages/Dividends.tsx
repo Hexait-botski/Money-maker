@@ -4,18 +4,10 @@ import type { PortfolioState } from '../usePortfolio';
 import { addDays } from '../portfolio/engine';
 import { addMonthsLabel, DEFAULT_GOALS, loadGoals, monthsToTarget, saveGoals, type Goals } from '../lib/goals';
 import { fmtDate, fmtPct, fmtPln, fmtPln0 } from '../lib/format';
+import Kpi from '../components/Kpi';
 
 const mLabel = (ym: string) => `${ym.slice(5, 7)}.${ym.slice(2, 4)}`;
 
-function Kpi({ label, value, sub, cls, hero }: { label: string; value: string; sub?: string; cls?: string; hero?: boolean }) {
-  return (
-    <div className={`kpi${hero ? ' hero' : ''}`}>
-      <div className="label">{label}</div>
-      <div className={`value ${cls ?? ''}`}>{value}</div>
-      {sub && <div className="sub">{sub}</div>}
-    </div>
-  );
-}
 
 function Bars({ data, color }: { data: [string, number][]; color: string }) {
   return (

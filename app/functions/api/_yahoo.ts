@@ -1,4 +1,4 @@
-// Wspólne funkcje dla /api/history i /api/quote (Cloudflare Pages Functions).
+// Wspólne funkcje dla /api/history, /api/quote i /api/monthly.
 // Pobiera dane z nieoficjalnego API Yahoo (v8/chart) i zapamiętuje odpowiedź w cache Cloudflare.
 
 export const SYMBOL_RE = /^[A-Za-z0-9.^=\-]{1,24}$/;
@@ -14,12 +14,16 @@ export interface ChartMeta {
   longName?: string;
   shortName?: string;
   instrumentType?: string;
+  fiftyTwoWeekHigh?: number;
+  fiftyTwoWeekLow?: number;
+  fullExchangeName?: string;
+  exchangeName?: string;
 }
 
 export interface ChartResult {
   meta: ChartMeta;
   timestamp?: number[];
-  indicators?: { quote?: { close?: (number | null)[] }[] };
+  indicators?: { quote?: { close?: (number | null)[] }[]; adjclose?: { adjclose?: (number | null)[] }[] };
   events?: { dividends?: Record<string, { amount: number; date: number }> };
 }
 
