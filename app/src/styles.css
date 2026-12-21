@@ -92,6 +92,7 @@ table.data tr:hover td { background: var(--panel-2); }
 .cards { display: none; }
 .pos-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
 .pos-card .n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pos-card > :nth-child(even) { text-align: right; }
 
 .login { max-width: 380px; margin: 12vh auto 0; padding: 0 20px; }
 .login .panel { padding: 24px; display: flex; flex-direction: column; gap: 12px; }
@@ -122,6 +123,8 @@ ul.checks li span { font-weight: 700; }
 ul.signals { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 table.data tr.click { cursor: pointer; }
 .btn.small-btn { padding: 3px 10px; font-size: 12px; }
+.map-box { height: 440px; margin-bottom: 8px; }
+table.data tr.total-row td { border-top: 1px solid var(--border); border-bottom: 0; }
 
 @media (max-width: 980px) {
   .goal-inputs { grid-template-columns: 1fr 1fr; }
@@ -151,5 +154,6 @@ table.data tr.click { cursor: pointer; }
   .pl-row { grid-template-columns: minmax(70px, 36%) 1fr 92px; gap: 8px; font-size: 13px; }
   .stock-head { align-items: flex-start; flex-direction: column; }
   table.data.compact th { white-space: normal; vertical-align: bottom; }
+  .map-box { height: 380px; }
   table.data.compact td, table.data.compact th { padding-left: 6px; padding-right: 6px; }
 }

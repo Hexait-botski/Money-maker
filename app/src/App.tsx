@@ -10,10 +10,12 @@ const Instruments = lazy(() => import('./pages/Instruments'));
 const Dividends = lazy(() => import('./pages/Dividends'));
 const Analysis = lazy(() => import('./pages/Analysis'));
 const StockCheck = lazy(() => import('./pages/StockCheck'));
+const Details = lazy(() => import('./pages/Details'));
 
-type Tab = 'dashboard' | 'dividends' | 'analysis' | 'stock' | 'import' | 'instruments';
+type Tab = 'dashboard' | 'details' | 'dividends' | 'analysis' | 'stock' | 'import' | 'instruments';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
+  { id: 'details', label: 'Szczegóły' },
   { id: 'dividends', label: 'Dywidendy' },
   { id: 'analysis', label: 'Analiza' },
   { id: 'stock', label: 'Spółka' },
@@ -99,6 +101,7 @@ export default function App() {
         {portfolio.error && <div className="notice bad" style={{ marginBottom: 12 }}>Błąd: {portfolio.error}</div>}
         {tab === 'dashboard' && <Dashboard p={portfolio} onImport={() => go('import')} />}
         <Suspense fallback={<div className="empty muted">Wczytywanie…</div>}>
+          {tab === 'details' && <Details p={portfolio} />}
           {tab === 'dividends' && <Dividends p={portfolio} />}
           {tab === 'analysis' && <Analysis p={portfolio} />}
           {tab === 'stock' && <StockCheck p={portfolio} />}

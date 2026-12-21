@@ -26,6 +26,8 @@ interface InstRow {
   yahoo_symbol: string;
   currency: string;
   kind: InstrumentKind;
+  sector?: string | null;
+  country?: string | null;
 }
 
 export interface ImportRecord {
@@ -66,6 +68,8 @@ const toInst = (r: InstRow): Instrument => ({
   yahooSymbol: r.yahoo_symbol,
   currency: r.currency,
   kind: r.kind,
+  sector: r.sector ?? null,
+  country: r.country ?? null,
 });
 
 export async function loadAll(): Promise<{ ops: Operation[]; instruments: Instrument[]; imports: ImportRecord[] }> {
@@ -83,7 +87,7 @@ export async function loadAll(): Promise<{ ops: Operation[]; instruments: Instru
     ops.push(...(data as OpRow[]).map(toOp));
     if (!data || data.length < page) break;
   }
-  const inst = await s.from('instruments').select('key,name,yahoo_symbol,currency,kind').order('name');
+  const inst = await s.from('instruments').select('key,name,yahoo_symbol,currency,kind,sector,country').order('name');
   if (inst.error) throw inst.error;
   const imp = await s.from('imports').select('*').order('imported_at', { ascending: false }).limit(50);
   if (imp.error) throw imp.error;
@@ -152,11 +156,13 @@ export async function saveImports(results: ParseResult[]): Promise<SaveSummary[]
   return out;
 }
 
-export async function updateInstrument(key: string, patch: Partial<Pick<Instrument, 'name' | 'yahooSymbol' | 'kind'>>): Promise<void> {
+export async function updateInstrument(key: string, patch: Partial<Pick<Instrument, 'name' | 'yahooSymbol' | 'kind' | 'sector' | 'country'>>): Promise<void> {
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.name !== undefined) row.name = patch.name;
   if (patch.yahooSymbol !== undefined) row.yahoo_symbol = patch.yahooSymbol.trim().toUpperCase();
   if (patch.kind !== undefined) row.kind = patch.kind;
+  if (patch.sector !== undefined) row.sector = patch.sector?.trim() || null;
+  if (patch.country !== undefined) row.country = patch.country?.trim() || null;
   const { error } = await db().from('instruments').update(row).eq('key', key);
   if (error) throw error;
 }

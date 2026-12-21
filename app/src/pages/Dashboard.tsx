@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { PortfolioState } from '../usePortfolio';
-import type { Breakdown, HistoryPoint, Position } from '../portfolio/engine';
-import { fmtDate, fmtMonth, fmtPct, fmtPln, fmtPln0, fmtSignedPct, fmtSignedPln, fmtUnits, signClass } from '../lib/format';
+import type { HistoryPoint, Position } from '../portfolio/engine';
+import { fmtDate, fmtMonth, fmtPct, fmtPln, fmtSignedPct, fmtSignedPln, fmtUnits, signClass } from '../lib/format';
 import Kpi from '../components/Kpi';
+import Composition from '../components/Composition';
 
-const COLORS = ['#60a5fa', '#a78bfa', '#34d399', '#fbbf24', '#f472b6', '#22d3ee', '#fb923c', '#94a3b8'];
 type Range = '3M' | '1R' | '3L' | 'ALL';
 const RANGES: { id: Range; label: string; days: number }[] = [
   { id: '3M', label: '3 mies.', days: 92 },
@@ -69,26 +69,6 @@ function ValueChart({ history }: { history: HistoryPoint[] }) {
   );
 }
 
-function Composition({ title, rows }: { title: string; rows: Breakdown[] }) {
-  return (
-    <div>
-      <div className="small muted" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>{title}</div>
-      <div className="bar-stack">
-        {rows.filter((r) => r.share > 0).map((r, i) => (
-          <div key={r.label} style={{ width: `${r.share * 100}%`, background: COLORS[i % COLORS.length] }} title={`${r.label}: ${fmtPct(r.share)}`} />
-        ))}
-      </div>
-      {rows.map((r, i) => (
-        <div className="legend-row" key={r.label}>
-          <span className="dot" style={{ background: COLORS[i % COLORS.length] }} />
-          <span className="name">{r.label}</span>
-          <span className="v">{fmtPln0(r.value)}</span>
-          <span className="pct">{fmtPct(r.share)}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function ProfitBars({ positions }: { positions: Position[] }) {
   const sorted = [...positions].sort((a, b) => b.profitPln - a.profitPln);

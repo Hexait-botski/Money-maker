@@ -7,6 +7,9 @@ export interface Instrument {
   yahooSymbol: string;
   currency: string;
   kind: InstrumentKind;
+  /** Sektor i kraj wpisane ręcznie (puste = zgadywane po symbolu). */
+  sector?: string | null;
+  country?: string | null;
 }
 
 /** Operacja z bazy (te same pola co po imporcie). */
