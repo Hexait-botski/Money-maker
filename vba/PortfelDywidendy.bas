@@ -282,14 +282,6 @@ End Sub
 ' tylko do statystyk, gotówka siê nie zmienia. Wyp³aty wpisane rêcznie
 ' (tabela i rejestr transakcji) maj¹ pierwszeñstwo.
 ' ---------------------------------------------------------------------------
-Public Sub SyncDividendsNow(Optional ByVal fromCode As Boolean = False)
-    If SyncDividends(True) Then
-        MsgBox "Dywidendy zaktualizowane.", vbInformation, "Dywidendy"
-    Else
-        MsgBox "Nie uda³o siê pobraæ dywidend: " & YahooQuoteLastError, vbExclamation, "Dywidendy"
-    End If
-End Sub
-
 Public Function SyncDividends(ByVal force As Boolean) As Boolean
     Dim wsQ As Worksheet, wsD As Worksheet, wsT As Worksheet, wsP As Worksheet
     Dim loH As ListObject, loFc As ListObject
@@ -632,23 +624,10 @@ Public Sub EnsureColumns(ByVal lo As ListObject, ByVal headers As Variant)
     Next h
 End Sub
 
-' Data zakupu pozycji z salda pocz¹tkowego - z panelu w arkuszu Dywidendy
-' (kolumny L:M od wiersza START_PANEL_ROW). Brak daty = od pocz¹tku automatu.
+' Od kiedy liczyæ automatyczne dywidendy dla pozycji z salda pocz¹tkowego.
 Public Function StartDateFor(ByVal nm As String, ByVal fallback As Date) As Date
-    Dim ws As Worksheet
-    Dim r As Long
+    ' Daty zakupu pozycji startowych znane s¹ z historii (WCZYTAJ EKSPORTY) - liczymy od pocz¹tku automatu.
     StartDateFor = fallback
-    On Error Resume Next
-    Set ws = ThisWorkbook.Worksheets(DIVIDEND_SHEET)
-    On Error GoTo 0
-    If ws Is Nothing Then Exit Function
-    For r = START_PANEL_ROW + 1 To START_PANEL_ROW + 60
-        If Len(Trim$(CStr(ws.Cells(r, "L").Value))) = 0 Then Exit Function
-        If StrComp(Trim$(CStr(ws.Cells(r, "L").Value)), nm, vbTextCompare) = 0 Then
-            If IsDate(ws.Cells(r, "M").Value) Then StartDateFor = CDate(ws.Cells(r, "M").Value)
-            Exit Function
-        End If
-    Next r
 End Function
 
 ' ---------------------------------------------------------------------------

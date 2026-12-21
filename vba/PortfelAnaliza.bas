@@ -250,6 +250,7 @@ Public Function SetupHistoryColumns() As ListObject
     Dim i As Long
     Dim specs As Variant
     Dim firstRow As String
+    Dim prevIx As String
     Dim units As String
     Dim want As Long
     Dim extra As Range
@@ -260,12 +261,14 @@ Public Function SetupHistoryColumns() As ListObject
     Next i
 
     firstRow = "ROW()=ROW(" & HISTORY_TABLE & "[#Headers])+1"
+    ' Poprzedni wiersz przez INDEX (OFFSET jest funkcj¹ ulotn¹ - przelicza³by siê przy ka¿dej zmianie w pliku).
+    prevIx = "ROW()-ROW(" & HISTORY_TABLE & "[#Headers])-1"
     ' Jednostki indeksu: (wartoœæ startowa + wszystkie póŸniejsze wp³aty) / cena w dniu wp³aty.
     units = "SUM(IFERROR((INDEX([Przep³yw],1):[@Przep³yw]+IF(ROW(INDEX([Przep³yw],1):[@Przep³yw])=ROW(" & HISTORY_TABLE & "[#Headers])+1," & _
             "INDEX([Wartoœæ portfela],1),0))/INDEX([#CENA#],1):[@[#CENA#]],0))"
     specs = Array( _
-        Array("Przep³yw", "=IF(" & firstRow & ",0,[@[Wp³aty netto]]-OFFSET([@[Wp³aty netto]],-1,0))", "#,##0.00"), _
-        Array("Zwrot okresu", "=IF(" & firstRow & ",0,IFERROR([@[Wartoœæ portfela]]/(OFFSET([@[Wartoœæ portfela]],-1,0)+[@Przep³yw])-1,0))", "0.00%"), _
+        Array("Przep³yw", "=IF(" & firstRow & ",0,[@[Wp³aty netto]]-INDEX([Wp³aty netto]," & prevIx & "))", "#,##0.00"), _
+        Array("Zwrot okresu", "=IF(" & firstRow & ",0,IFERROR([@[Wartoœæ portfela]]/(INDEX([Wartoœæ portfela]," & prevIx & ")+[@Przep³yw])-1,0))", "0.00%"), _
         Array("Indeks portfela", "=PRODUCT(1+INDEX([Zwrot okresu],1):[@[Zwrot okresu]])", "0.0000"), _
         Array("Stopa portfela", "=[@[Indeks portfela]]-1", "0.00%"), _
         Array("Cena B1", BenchPriceFormula(2), "#,##0.00"), _

@@ -29,7 +29,6 @@ Public Const DATA_SHEET As String = "Dane"
 Public Const HISTORY_TABLE As String = "HistoriaPortfela"
 Public Const DIVIDEND_SHEET As String = "Dywidendy"
 Public Const DIV_HISTORY_TABLE As String = "DywidendyHistoria"
-Public Const START_PANEL_ROW As Long = 30
 Public Const DIV_FORECAST_TABLE As String = "DywidendyPrognoza"
 Public Const DIV_AUTO_SOURCE As String = "automatycznie (szacunek)"
 Public Const DIV_MANUAL_SOURCE As String = "otrzymana"

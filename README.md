@@ -96,6 +96,14 @@ Wymaga jednorazowo: *Plik → Opcje → Centrum zaufania → Ustawienia Centrum 
   okres po okresie (miesiąc albo rok, komórka `G33`).
 - Analiza obejmuje okres od pierwszego wpisu w historii (19.11.2026); wcześniejszej historii wartości nie ma.
 
+## Porządek w pliku
+
+Instalator (`OrganizeWorkbook`) układa karty: Dashboard, Szczegóły, Analiza, Dywidendy, Sprawdź spółkę,
+Nowe transakcje; arkusze techniczne (Notowania, Pozycje, Transakcje, Dane, Historia operacji) są ukryte
+(prawy klik na karcie > Odkryj). Usuwa też ukryte nazwy `_xlpm.*` z błędem `#NAME?` (pozostałości po formułach LET)
+i pusty arkusz Obligacje. Kolumny tabeli historii portfela liczą poprzedni wiersz przez `INDEX` zamiast ulotnego
+`OFFSET`, więc nie przeliczają się przy każdej zmianie w pliku.
+
 ## Wczytanie eksportów (historia, dywidendy, transakcje)
 
 Jeden przycisk zamiast dawnych IMPORT TRADING 212 / IMPORT XTB: te same pliki zasilają dywidendy, wyniki sprzedaży

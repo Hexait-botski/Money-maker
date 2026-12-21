@@ -37,20 +37,15 @@ Public Sub InstallPortfolioTools()
     InstallStep = "SetupButtons"
     SetupButtons
 
+    InstallStep = "OrganizeWorkbook"
+    OrganizeWorkbook
     Application.Calculate
     ThisWorkbook.Worksheets(DASH_SHEET).Activate
     Application.ScreenUpdating = True
-    MsgBox "Gotowe." & vbCrLf & vbCrLf & _
-           "- nowy arkusz ""Nowe transakcje"" z przyciskiem ZAPISZ TRANSAKCJE," & vbCrLf & _
-           "- nowy wygl¹d Dashboardu (ciemny motyw, kafelki, wykresy, tabela pozycji z filtrem)," & vbCrLf & _
-           "- poprawka cen z Londynu podawanych w pensach," & vbCrLf & _
-           "- historia portfela zapisywana przy ka¿dej aktualizacji kursów," & vbCrLf & _
-           "- arkusz ""Analiza"": portfel na tle S&P 500 i WIG (w z³otych)," & vbCrLf & _
-           "- arkusz ""Dywidendy"" z szacunkiem podatku Belki," & vbCrLf & _
-           "- eksporty z Trading 212 i XTB: przycisk WCZYTAJ EKSPORTY w arkuszu Analiza," & vbCrLf & _
-           "- arkusz ""SprawdŸ spó³kê"" (akcje i ETF-y pod d³ugi termin i dywidendy)," & vbCrLf & _
-           "- arkusz ""Szczegó³y"" (ostatnia sesja, mapa portfela, sk¹d zysk, sektory i kraje)." & vbCrLf & vbCrLf & _
-           "Zapisz plik (Ctrl+S).", vbInformation, "Portfel inwestycyjny"
+    MsgBox "Gotowe. Zapisz plik (Ctrl+S)." & vbCrLf & vbCrLf & _
+           "Arkusze: Dashboard, Szczegó³y, Analiza, Dywidendy, SprawdŸ spó³kê, Nowe transakcje." & vbCrLf & _
+           "Arkusze techniczne (Notowania, Pozycje, Transakcje, Dane, Historia operacji) s¹ ukryte - " & _
+           "w razie potrzeby: prawy klik na karcie > Odkryj.", vbInformation, "Portfel inwestycyjny"
     Exit Sub
 
 Failed:
@@ -59,6 +54,61 @@ Failed:
     Application.StatusBar = False
     MsgBox "Instalacja przerwana w kroku " & InstallStep & ":" & vbCrLf & vbCrLf & Err.Description & vbCrLf & vbCrLf & _
            "Zrób zrzut tego okna i wyœlij.", vbExclamation, "Portfel inwestycyjny"
+End Sub
+
+'' Porz¹dek w pliku: kolejnoœæ kart, ukryte arkusze techniczne, usuniête œmieci.
+Public Sub OrganizeWorkbook(Optional ByVal fromCode As Boolean = False)
+    Dim order As Variant, hiddenSheets As Variant
+    Dim i As Long
+    Dim ws As Worksheet, prev As Worksheet
+    Dim nm As Name
+    Dim junkNames As Collection
+    Dim it As Variant
+
+    On Error Resume Next
+    ' 1) Ukryte nazwy "_xlpm.*" z b³êdem #NAME? - pozosta³oœci po formu³ach LET.
+    Set junkNames = New Collection
+    For Each nm In ThisWorkbook.Names
+        If Left$(nm.Name, 6) = "_xlpm." Then junkNames.Add nm
+    Next nm
+    For Each it In junkNames
+        it.Delete
+    Next it
+
+    ' 2) Pusty arkusz po wycofanych obligacjach.
+    Set ws = Nothing
+    Set ws = ThisWorkbook.Worksheets("Obligacje")
+    If Not ws Is Nothing Then
+        If Application.WorksheetFunction.CountA(ws.Range("B9:B58")) = 0 Then
+            Application.DisplayAlerts = False
+            ws.Delete
+            Application.DisplayAlerts = True
+        End If
+    End If
+
+    ' 3) Kolejnoœæ kart: najpierw arkusze do codziennego u¿ytku, potem techniczne (ukryte).
+    order = Array(DASH_SHEET, "Szczegó³y", ANALYSIS_SHEET, DIVIDEND_SHEET, "SprawdŸ spó³kê", ENTRY_SHEET, _
+                  "Notowania", "Pozycje", "Transakcje", DATA_SHEET, "Historia operacji")
+    hiddenSheets = Array("Notowania", "Pozycje", "Transakcje", DATA_SHEET, "Historia operacji")
+    Set prev = Nothing
+    For i = LBound(order) To UBound(order)
+        Set ws = Nothing
+        Set ws = ThisWorkbook.Worksheets(CStr(order(i)))
+        If Not ws Is Nothing Then
+            If prev Is Nothing Then
+                ws.Move Before:=ThisWorkbook.Worksheets(1)
+            Else
+                ws.Move After:=prev
+            End If
+            Set prev = ws
+        End If
+    Next i
+    For i = LBound(hiddenSheets) To UBound(hiddenSheets)
+        Set ws = Nothing
+        Set ws = ThisWorkbook.Worksheets(CStr(hiddenSheets(i)))
+        If Not ws Is Nothing Then ws.Visible = xlSheetHidden
+    Next i
+    On Error GoTo 0
 End Sub
 
 Public Sub SetupButtons(Optional ByVal fromCode As Boolean = False)
