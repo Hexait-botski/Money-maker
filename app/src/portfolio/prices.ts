@@ -1,6 +1,10 @@
 import type { MarketData, PriceSeries, Quote } from './engine';
 import { normalizeCurrency } from './engine';
 
+/** Wersja odpowiedzi API: zmiana omija stare odpowiedzi z cache przeglądarki i Cloudflare
+ *  (v2: notowania z dywidendami). */
+const API_VERSION = 2;
+
 async function getJson<T>(url: string): Promise<T | null> {
   try {
     const res = await fetch(url);
@@ -13,7 +17,7 @@ async function getJson<T>(url: string): Promise<T | null> {
 
 export async function fetchHistory(symbol: string, from: string): Promise<PriceSeries | null> {
   const r = await getJson<{ currency?: string; points?: [string, number][]; dividends?: [string, number][] }>(
-    `/api/history?symbol=${encodeURIComponent(symbol)}&from=${from}`,
+    `/api/history?symbol=${encodeURIComponent(symbol)}&from=${from}&v=${API_VERSION}`,
   );
   if (!r?.points?.length) return null;
   return { currency: r.currency ?? 'PLN', points: r.points, dividends: r.dividends ?? [] };
