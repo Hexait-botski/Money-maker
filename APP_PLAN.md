@@ -1,6 +1,6 @@
 # Aplikacja „Money Money” – plan, etap 1
 
-Status: etap 1 i 2 zbudowane (kod w `app/`, uruchomienie: `app/DEPLOY.md`). Etap 2: Dywidendy (kalendarz, prognoza, cel) i Analiza (S&P 500 TR i mWIG40TR w PLN).
+Status: etapy 1–3 zbudowane (kod w `app/`, uruchomienie: `app/DEPLOY.md`). Etap 2: Dywidendy (kalendarz, prognoza, cel) i Analiza (S&P 500 TR i mWIG40TR w PLN). Etap 3: Sprawdź spółkę (ocena x/6, obserwowane), Szczegóły (ostatnia sesja, mapa, sektory i kraje, skąd zysk), ręczne transakcje (zakładka Dane) i instalacja na telefonie (PWA).
 
 Aplikacja webowa (telefon + komputer) z prywatną bazą i logowaniem. Excel działa dalej, dopóki aplikacja
 nie przejmie wszystkich funkcji. W repozytorium jest tylko kod – żadnych danych ani kluczy.

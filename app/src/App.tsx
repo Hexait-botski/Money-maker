@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase';
 import { usePortfolio } from './usePortfolio';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
+import { InstallButton, IosInstallHint } from './components/Install';
 // Import (z biblioteką do plików Excel) i Instrumenty ładują się dopiero po wejściu na ekran.
 const ImportPage = lazy(() => import('./pages/ImportPage'));
 const Instruments = lazy(() => import('./pages/Instruments'));
@@ -97,6 +98,7 @@ export default function App() {
           ))}
         </nav>
         <div className="spacer" />
+        <InstallButton />
         <button className="btn hide-mobile" onClick={() => void portfolio.reload()} disabled={portfolio.loading || portfolio.pricing}>
           {portfolio.pricing ? 'Pobieram kursy…' : 'Odśwież'}
         </button>
@@ -106,6 +108,7 @@ export default function App() {
       </header>
       <main className="main">
         {portfolio.error && <div className="notice bad" style={{ marginBottom: 12 }}>Błąd: {portfolio.error}</div>}
+        {tab === 'dashboard' && <IosInstallHint />}
         {tab === 'dashboard' && <Dashboard p={portfolio} onImport={() => go('import')} />}
         <Suspense fallback={<div className="empty muted">Wczytywanie…</div>}>
           {tab === 'details' && <Details p={portfolio} />}
