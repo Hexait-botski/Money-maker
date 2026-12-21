@@ -292,6 +292,9 @@ Public Function UpdatePortfolioQuotes(ByVal showMessage As Boolean) As Long
         Application.StatusBar = False
     End If
     RefreshDashboardVisuals
+    On Error Resume Next
+    RecalcBonds False
+    On Error GoTo Failed
 
     Application.StatusBar = False
     Application.ScreenUpdating = True
