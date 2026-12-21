@@ -6,6 +6,12 @@ Wszystkie kwoty w PLN.
 Repozytorium zawiera **tylko kod makr**. Skoroszyt `Money Money.xlsm` z danymi
 portfela nie jest tu przechowywany (patrz `.gitignore`).
 
+
+## Aplikacja webowa (w budowie)
+
+Folder [`app/`](app/) – aplikacja „Money Money” na telefon i komputer (React + Supabase + Cloudflare Pages),
+plan: [`APP_PLAN.md`](APP_PLAN.md), uruchomienie: [`app/DEPLOY.md`](app/DEPLOY.md). Excel działa dalej równolegle.
+
 ## Zawartość
 
 Kod VBA jest podzielony na 9 modułów (każdy poniżej limitu ok. 64 KB na moduł):

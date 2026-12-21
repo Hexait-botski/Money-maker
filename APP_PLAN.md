@@ -1,5 +1,7 @@
 # Aplikacja „Money Money” – plan, etap 1
 
+Status: etap 1 zbudowany (kod w `app/`, uruchomienie: `app/DEPLOY.md`).
+
 Aplikacja webowa (telefon + komputer) z prywatną bazą i logowaniem. Excel działa dalej, dopóki aplikacja
 nie przejmie wszystkich funkcji. W repozytorium jest tylko kod – żadnych danych ani kluczy.
 
@@ -50,12 +52,13 @@ Kontrola poprawności: dla eksportów do 26.11.2026 wynik musi się zgadzać z E
 
 Każda tabela ma `user_id` i regułę dostępu „tylko właściciel” (RLS).
 
-- **instruments** – `id`, `key` (np. `T212:AAPL`, `XTB:PZU.PL`), `name`, `yahoo_symbol`, `currency`, `kind`
+- **instruments** – `key` (np. `T212:AAPL`, `XTB:PZU.PL`), `name`, `yahoo_symbol`, `currency`, `kind`
   (akcja / etf), `sector`, `country` (dwie ostatnie na później).
-- **operations** – `id`, `op_key` (unikalny – chroni przed duplikatami), `broker` (T212 / XTB), `account`
-  (zwykły / IKE / IKZE), `date`, `type` (kupno, sprzedaż, wpłata, wypłata, dywidenda, odsetki, opłata, podatek,
-  wymiana walut, karta, cashback, przelew wewnętrzny), `instrument_id`, `units`, `amount` + `currency`
-  (przepływ gotówki ze znakiem), `amount_pln`, `withholding_pln`, `deposit_pln` (wpływ na wpłaty netto).
+- **operations** – `op_key` (unikalny – chroni przed duplikatami), `broker` (T212 / XTB), `account`
+  (zwykły / IKE / IKZE), `date`, `type` (buy, sell, deposit, withdrawal, dividend, dividend_tax, interest, tax, fee,
+  fx, card, cashback, transfer, other), `instrument_key`, `units`, `amount` + `currency` (przepływ gotówki ze znakiem),
+  `deposit` (wpływ na wpłaty netto, w walucie operacji – przeliczany na PLN kursem z dnia), `withholding`,
+  `price_pln` (cena z transakcji – zapas do wyceny).
 - **imports** – historia wgranych plików: nazwa, broker, data, liczba nowych i pominiętych operacji.
 
 Kursy nie są w bazie: pobiera je mała funkcja na Cloudflare (`/api/quote`, `/api/history`) z Yahoo
