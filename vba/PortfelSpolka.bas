@@ -8,14 +8,29 @@ Option Explicit
 '   - úredni roczny zwrot z dywidendami 1/3/5/10 lat (w walucie i w PLN)
 '     na tle S&P 500 (SPY z dywidendami, w PLN), najwiÍkszy spadek,
 '   - dywidendy: stopa 12 mies., roczne kwoty 10 lat, wzrost, lata z rzÍdu,
-'   - Twoja pozycja (gdy symbol jest w arkuszu Notowania),
-'   - krÛtkie sygna≥y faktÛw (nie rekomendacje).
+'   - ocena "x/6" w dwÛch obszarach (dywidenda, d≥ugi termin) - proste testy,
+'   - Twoja pozycja (gdy symbol jest w arkuszu Notowania): dochÛd z dywidend,
+'     stopa od kosztu dziú i za 5/10 lat,
+'   - krÛtkie sygna≥y faktÛw (nie rekomendacje),
+'   - lista obserwowanych (kolumny J:Q) z tymi samymi liczbami w skrÛcie.
 ' Bez wskaünikÛw wyceny (C/Z itp.).
 ' ---------------------------------------------------------------------------
 Public Const STOCK_SHEET As String = "Sprawdü spÛ≥kÍ"
 Private Const SYM_CELL As String = "C4"
 Private Const BENCH_SYMBOL As String = "SPY"
 Private Const CHART_COL As String = "Z"      ' ukryte kolumny Z:AA - dane wykresu dywidend
+' Wiersze sekcji arkusza (kolumny B:G).
+Private Const R_SCORE As Long = 9
+Private Const R_BASIC As Long = 19
+Private Const R_LT As Long = 23
+Private Const R_DIV As Long = 32
+Private Const R_CHART As Long = 38
+Private Const R_POS As Long = 52
+Private Const R_SIG As Long = 59
+' Lista obserwowanych (kolumny J:Q).
+Private Const W_HDR As Long = 6
+Private Const W_FIRST As Long = 7
+Private Const W_LAST As Long = 26
 
 ' Wynik pobrania jednego instrumentu (miesiÍcznie, daty rosnπco).
 Private Type ChartData
@@ -50,6 +65,7 @@ End Sub
 Public Sub SetupStockSheet(Optional ByVal fromCode As Boolean = False)
     Dim ws As Worksheet
     Dim keepSym As String
+    Dim keepWatch As Variant
     Dim lastQ As Long
 
     On Error Resume Next
@@ -60,6 +76,7 @@ Public Sub SetupStockSheet(Optional ByVal fromCode As Boolean = False)
         ws.Name = STOCK_SHEET
     Else
         keepSym = Trim$(CStr(ws.Range(SYM_CELL).Value))
+        If CStr(ws.Cells(W_HDR, "J").Value) = "Symbol" Then keepWatch = ws.Range(ws.Cells(W_FIRST, "J"), ws.Cells(W_LAST, "Q")).Value
         Do While ws.ChartObjects.Count > 0
             ws.ChartObjects(1).Delete
         Loop
@@ -111,6 +128,8 @@ Public Sub SetupStockSheet(Optional ByVal fromCode As Boolean = False)
 
     AddButton ws, "btnCheckStock", "SPRAWDè", ws.Range("E1").Left, ws.Range("B1").Top + 6, 120, "CheckStockNow", True
     AddButton ws, "btnStockToDashboard", "DASHBOARD", ws.Range("E1").Left + 130, ws.Range("B1").Top + 6, 110, "GoToDashboard", False
+    AddButton ws, "btnRefreshWatchlist", "ODåWIEØ LIST ", ws.Range("J1").Left, ws.Range("B1").Top + 6, 130, "RefreshWatchlistNow", False
+    SetupWatchlist ws, keepWatch
     ws.Range("B6").Value = "Wpisz symbol i kliknij SPRAWDè."
     ws.Range("B6").Font.Color = C_MUTED
 End Sub
@@ -121,23 +140,13 @@ Public Sub CheckStock(Optional ByVal showMessage As Boolean = False)
     Dim sym As String
     Dim cd As ChartData, bench As ChartData, fx As ChartData, fxUsd As ChartData
     Dim curFx As Boolean
-    Dim r As Long, i As Long, y As Long, k As Long
+    Dim m As Object
+    Dim r As Long, i As Long, k As Long
     Dim yrs As Variant
-    Dim cagrCur As Double, cagrPln As Double, cagrBen As Double
-    Dim okC As Boolean, okP As Boolean, okB As Boolean
-    Dim mdd As Double, mddPeak As Date, mddTrough As Date, recMonths As Long
-    Dim curDD As Double
-    Dim annual(0 To 10) As Double, yearList(0 To 10) As Long
-    Dim ttm As Double, nTtm As Long, yld As Double
-    Dim growth5 As Double, okG As Boolean
-    Dim payYears As Long, upYears As Long
-    Dim freq As String
-    Dim avgYld5 As Double, nAvg As Long, yePx As Double
-    Dim signals As Collection
-    Dim isEtf As Boolean
-    Dim d5 As Double
+    Dim annual As Variant, yearList As Variant
     Dim sigRow As Long
     Dim v As Variant
+    Dim signals As Collection
 
     On Error GoTo Failed
     Set ws = ThisWorkbook.Worksheets(STOCK_SHEET)
@@ -172,7 +181,9 @@ Public Sub CheckStock(Optional ByVal showMessage As Boolean = False)
         End If
     End If
     Application.StatusBar = False
-    isEtf = (UCase$(cd.instType) = "ETF" Or UCase$(cd.instType) = "MUTUALFUND")
+    Set m = ComputeMetrics(cd, bench, fxUsd, fx, curFx)
+    annual = m("annual")
+    yearList = m("years")
 
     With ws
         ' --- Nag≥Ûwek ---
@@ -180,113 +191,75 @@ Public Sub CheckStock(Optional ByVal showMessage As Boolean = False)
         .Range("B6").Font.Size = 16
         .Range("B6").Font.Bold = True
         .Range("B6").Font.Color = C_FG
-        .Range("B7").Value = IIf(isEtf, "ETF", "Akcja") & "  ∑  " & cd.exch & "  ∑  waluta " & cd.cur & "  ∑  dane z " & Format$(Now, "dd.mm.yyyy hh:mm")
+        .Range("B7").Value = IIf(m("isEtf"), "ETF", "Akcja") & "  ∑  " & cd.exch & "  ∑  waluta " & cd.cur & "  ∑  dane z " & Format$(Now, "dd.mm.yyyy hh:mm")
         .Range("B7").Font.Color = C_MUTED
 
+        ' --- Ocena x/6 ---
+        RenderScore ws, m
+
         ' --- Podstawy ---
-        SectionTitle ws, 9, "Podstawy"
-        Tile ws, 10, "B", "Cena", cd.price, "#,##0.00 """ & cd.cur & """"
-        Tile ws, 10, "C", "Min. 52 tyg.", cd.lo52, "#,##0.00"
-        Tile ws, 10, "D", "Maks. 52 tyg.", cd.hi52, "#,##0.00"
+        SectionTitle ws, R_BASIC, "Podstawy"
+        Tile ws, R_BASIC + 1, "B", "Cena", cd.price, "#,##0.00 """ & cd.cur & """"
+        Tile ws, R_BASIC + 1, "C", "Min. 52 tyg.", cd.lo52, "#,##0.00"
+        Tile ws, R_BASIC + 1, "D", "Maks. 52 tyg.", cd.hi52, "#,##0.00"
         If cd.hi52 > cd.lo52 Then
-            Tile ws, 10, "E", "Miejsce w zakresie 52 tyg.", (cd.price - cd.lo52) / (cd.hi52 - cd.lo52), "0%"
-            Tile ws, 10, "F", "Poniøej maks. 52 tyg.", cd.price / cd.hi52 - 1, "0.0%;-0.0%;0%"
+            Tile ws, R_BASIC + 1, "E", "Miejsce w zakresie 52 tyg.", (cd.price - cd.lo52) / (cd.hi52 - cd.lo52), "0%"
+            Tile ws, R_BASIC + 1, "F", "Poniøej maks. 52 tyg.", cd.price / cd.hi52 - 1, "0.0%;-0.0%;0%"
         End If
 
         ' --- D≥ugi termin ---
-        SectionTitle ws, 13, "D≥ugi termin (úrednio rocznie, z dywidendami)"
-        .Range("B14:F14").Value = Array("Okres", "W walucie " & cd.cur, "W z≥otych", "S&P 500 w z≥otych", "RÛønica (pkt proc. rocznie)")
-        StyleTableHeader .Range("B14:F14")
+        SectionTitle ws, R_LT, "D≥ugi termin (úrednio rocznie, z dywidendami)"
+        .Range(.Cells(R_LT + 1, "B"), .Cells(R_LT + 1, "F")).Value = Array("Okres", "W walucie " & cd.cur, "W z≥otych", "S&P 500 w z≥otych", "RÛønica (pkt proc. rocznie)")
+        StyleTableHeader .Range(.Cells(R_LT + 1, "B"), .Cells(R_LT + 1, "F"))
         yrs = Array(1, 3, 5, 10)
         For i = 0 To 3
-            r = 15 + i
+            r = R_LT + 2 + i
             .Cells(r, "B").Value = yrs(i) & IIf(yrs(i) = 1, " rok", IIf(yrs(i) < 5, " lata", " lat"))
-            okC = Cagr(cd, yrs(i), cagrCur)
-            If curFx Then
-                okP = CagrConv(cd, fx, yrs(i), cagrPln)
+            .Cells(r, "C").Value = MetricOr(m, "cC" & yrs(i), "-")
+            .Cells(r, "D").Value = MetricOr(m, "cP" & yrs(i), "-")
+            .Cells(r, "E").Value = MetricOr(m, "cB" & yrs(i), "-")
+            If m.Exists("cP" & yrs(i)) And m.Exists("cB" & yrs(i)) Then
+                .Cells(r, "F").Value = (m("cP" & yrs(i)) - m("cB" & yrs(i))) * 100
             Else
-                okP = okC
-                cagrPln = cagrCur
+                .Cells(r, "F").Value = "-"
             End If
-            okB = CagrConv(bench, fxUsd, yrs(i), cagrBen)
-            .Cells(r, "C").Value = IIf(okC, cagrCur, "-")
-            .Cells(r, "D").Value = IIf(okP, cagrPln, "-")
-            .Cells(r, "E").Value = IIf(okB, cagrBen, "-")
-            If okP And okB Then .Cells(r, "F").Value = (cagrPln - cagrBen) * 100 Else .Cells(r, "F").Value = "-"
-            If yrs(i) = 5 And okP And okB Then d5 = cagrPln - cagrBen
         Next i
-        StyleTableBody .Range("B15:F18")
-        .Range("C15:E18").NumberFormat = "+0.0%;-0.0%;0.0%"
-        .Range("F15:F18").NumberFormat = "+0.0;-0.0;0.0"
-        .Range("C15:F18").HorizontalAlignment = xlRight
-        AddSign .Range("C15:F18")
+        StyleTableBody .Range(.Cells(R_LT + 2, "B"), .Cells(R_LT + 5, "F"))
+        .Range(.Cells(R_LT + 2, "C"), .Cells(R_LT + 5, "E")).NumberFormat = "+0.0%;-0.0%;0.0%"
+        .Range(.Cells(R_LT + 2, "F"), .Cells(R_LT + 5, "F")).NumberFormat = "+0.0;-0.0;0.0"
+        .Range(.Cells(R_LT + 2, "C"), .Cells(R_LT + 5, "F")).HorizontalAlignment = xlRight
+        AddSign .Range(.Cells(R_LT + 2, "C"), .Cells(R_LT + 5, "F"))
 
-        MaxDrawdown cd, mdd, mddPeak, mddTrough, recMonths, curDD
-        .Range("B19").Value = "NajwiÍkszy spadek (10 lat, zamkniÍcia miesiÍczne)"
-        .Range("C19").Value = mdd
-        .Range("C19").NumberFormat = "0.0%"
-        .Range("C19").Font.Color = C_BAD
-        If mdd < 0 Then
-            .Range("D19").Value = Format$(mddPeak, "mm.yyyy") & " - " & Format$(mddTrough, "mm.yyyy") & _
-                IIf(recMonths >= 0, ", odrobione po " & recMonths & " mies.", ", jeszcze nie odrobione")
+        .Cells(R_LT + 6, "B").Value = "NajwiÍkszy spadek (10 lat, zamkniÍcia miesiÍczne)"
+        .Cells(R_LT + 6, "C").Value = m("mdd")
+        .Cells(R_LT + 6, "C").NumberFormat = "0.0%"
+        .Cells(R_LT + 6, "C").Font.Color = C_BAD
+        If m("mdd") < 0 Then
+            .Cells(R_LT + 6, "D").Value = Format$(m("peak"), "mm.yyyy") & " - " & Format$(m("trough"), "mm.yyyy") & _
+                IIf(m("rec") >= 0, ", odrobione po " & m("rec") & " mies.", ", jeszcze nie odrobione")
         End If
-        .Range("D19").Font.Color = C_MUTED
-        .Range("B20").Value = "Dziú poniøej szczytu z 10 lat"
-        .Range("C20").Value = curDD
-        .Range("C20").NumberFormat = "0.0%;-0.0%;0%"
+        .Cells(R_LT + 6, "D").Font.Color = C_MUTED
+        .Cells(R_LT + 7, "B").Value = "Dziú poniøej szczytu z 10 lat"
+        .Cells(R_LT + 7, "C").Value = m("curDD")
+        .Cells(R_LT + 7, "C").NumberFormat = "0.0%;-0.0%;0%"
 
         ' --- Dywidendy ---
-        SectionTitle ws, 22, "Dywidendy (na akcjÍ, w " & cd.cur & ")"
-        y = Year(Date)
-        For k = 0 To 10
-            yearList(k) = y - 10 + k
-            annual(k) = 0
-        Next k
-        For k = 1 To cd.divCnt
-            If Year(cd.divD(k)) >= y - 10 Then annual(Year(cd.divD(k)) - (y - 10)) = annual(Year(cd.divD(k)) - (y - 10)) + cd.divA(k)
-            If cd.divD(k) > Date - 365 Then
-                ttm = ttm + cd.divA(k)
-                nTtm = nTtm + 1
-            End If
-        Next k
-        If cd.price > 0 Then yld = ttm / cd.price
-        ' åredni wzrost 5 lat (pe≥ne lata): rok-1 wzglÍdem rok-6.
-        If annual(9) > 0 And annual(4) > 0 Then
-            growth5 = (annual(9) / annual(4)) ^ (1 / 5) - 1
-            okG = True
-        End If
-        For k = 9 To 0 Step -1
-            If annual(k) > 0 Then payYears = payYears + 1 Else Exit For
-        Next k
-        For k = 9 To 1 Step -1
-            If annual(k) > annual(k - 1) * 1.0001 And annual(k - 1) > 0 Then upYears = upYears + 1 Else Exit For
-        Next k
-        Select Case nTtm
-            Case 0: freq = IIf(isEtf, "brak wyp≥at (ETF akumulujπcy)", "brak wyp≥at")
-            Case 1: freq = "raz w roku"
-            Case 2: freq = "co pÛ≥ roku"
-            Case 3 To 5: freq = "co kwarta≥"
-            Case Else: freq = "co miesiπc"
-        End Select
-        For k = 5 To 9
-            yePx = PriceAtYearEnd(cd, yearList(k))
-            If annual(k) > 0 And yePx > 0 Then
-                avgYld5 = avgYld5 + annual(k) / yePx
-                nAvg = nAvg + 1
-            End If
-        Next k
-        If nAvg > 0 Then avgYld5 = avgYld5 / nAvg
-
-        Tile ws, 23, "B", "Stopa dywidendy (12 mies.)", yld, "0.00%"
-        Tile ws, 23, "C", "Dywidenda 12 mies.", ttm, "0.00"
-        If okG Then
-            Tile ws, 23, "D", "åredni wzrost 5 lat", growth5, "+0.0%;-0.0%;0.0%"
+        SectionTitle ws, R_DIV, "Dywidendy (na akcjÍ, w " & cd.cur & ")"
+        Tile ws, R_DIV + 1, "B", "Stopa dywidendy (12 mies.)", m("yld"), "0.00%"
+        Tile ws, R_DIV + 1, "C", "Dywidenda 12 mies.", m("ttm"), "0.00"
+        If m.Exists("g5") Then
+            Tile ws, R_DIV + 1, "D", "åredni wzrost 5 lat", m("g5"), "+0.0%;-0.0%;0.0%"
         Else
-            Tile ws, 23, "D", "åredni wzrost 5 lat", "-", "@"
+            Tile ws, R_DIV + 1, "D", "åredni wzrost 5 lat", "-", "@"
         End If
-        Tile ws, 23, "E", "Lat wyp≥at z rzÍdu", payYears, "0"
-        Tile ws, 23, "F", "Lat podwyøek z rzÍdu", upYears, "0"
-        Tile ws, 23, "G", "Jak czÍsto", freq, "@"
+        Tile ws, R_DIV + 1, "E", "Lat wyp≥at z rzÍdu", m("pay"), "0"
+        Tile ws, R_DIV + 1, "F", "Lat podwyøek z rzÍdu", m("up"), "0"
+        Tile ws, R_DIV + 1, "G", "Jak czÍsto", m("freq"), "@"
+        Tile ws, R_DIV + 3, "B", "Obniøki dywidendy w 10 lat", m("cuts"), "0"
+        Tile ws, R_DIV + 3, "C", "Miesiπce wyp≥at (ostatnie 12 mies.)", IIf(Len(m("months")) > 0, m("months"), "-"), "@"
+        Tile ws, R_DIV + 3, "D", "årednia stopa z 5 lat", IIf(m("avgYld5") > 0, m("avgYld5"), "-"), "0.00%"
+        .Range(.Cells(R_DIV + 4, "C"), .Cells(R_DIV + 4, "C")).Font.Size = 11
+        If m("cuts") > 0 Then .Cells(R_DIV + 4, "B").Font.Color = C_BAD
 
         ' Dane wykresu (ukryte kolumny) i wykres.
         .Cells(1, CHART_COL).Value = "Rok"
@@ -299,30 +272,30 @@ Public Sub CheckStock(Optional ByVal showMessage As Boolean = False)
         BuildDividendChart ws
 
         ' --- Twoja pozycja ---
-        WritePosition ws, sym, cd, ttm, curFx, fx
+        WritePosition ws, sym, cd, m, curFx, fx
 
         ' --- Sygna≥y ---
         Set signals = New Collection
-        If yld > 0 And avgYld5 > 0 Then
-            If yld > avgYld5 * 1.1 Then
-                signals.Add "Stopa dywidendy " & Format$(yld, "0.0%") & " - wyøej niø jej úrednia z 5 lat (" & Format$(avgYld5, "0.0%") & "): kurs wzglÍdnie niski albo dywidenda wzros≥a."
-            ElseIf yld < avgYld5 * 0.9 Then
-                signals.Add "Stopa dywidendy " & Format$(yld, "0.0%") & " - niøej niø jej úrednia z 5 lat (" & Format$(avgYld5, "0.0%") & "): kurs wzglÍdnie wysoki albo dywidenda spad≥a."
+        If m("yld") > 0 And m("avgYld5") > 0 Then
+            If m("yld") > m("avgYld5") * 1.1 Then
+                signals.Add "Stopa dywidendy " & Format$(m("yld"), "0.0%") & " - wyøej niø jej úrednia z 5 lat (" & Format$(m("avgYld5"), "0.0%") & "): kurs wzglÍdnie niski albo dywidenda wzros≥a."
+            ElseIf m("yld") < m("avgYld5") * 0.9 Then
+                signals.Add "Stopa dywidendy " & Format$(m("yld"), "0.0%") & " - niøej niø jej úrednia z 5 lat (" & Format$(m("avgYld5"), "0.0%") & "): kurs wzglÍdnie wysoki albo dywidenda spad≥a."
             End If
         End If
-        If upYears >= 5 Then signals.Add "Dywidenda roúnie " & upYears & " lat z rzÍdu."
+        If m("up") >= 5 Then signals.Add "Dywidenda roúnie " & m("up") & " lat z rzÍdu."
         If annual(9) > 0 And annual(8) > 0 And annual(9) < annual(8) * 0.98 Then
             signals.Add "W " & yearList(9) & " dywidenda spad≥a o " & Format$(1 - annual(9) / annual(8), "0%") & " wzglÍdem " & yearList(8) & "."
         End If
         If cd.hi52 > 0 And cd.price < cd.hi52 * 0.8 Then signals.Add "Kurs " & Format$(1 - cd.price / cd.hi52, "0%") & " poniøej maksimum z 52 tygodni."
-        If d5 <> 0 Then
-            signals.Add "Przez 5 lat (w z≥otych, z dywidendami): " & IIf(d5 > 0, "lepiej", "gorzej") & " niø S&P 500 o " & _
-                        Format$(Abs(d5) * 100, "0.0") & " pkt proc. rocznie."
+        If m.Exists("cP5") And m.Exists("cB5") Then
+            signals.Add "Przez 5 lat (w z≥otych, z dywidendami): " & IIf(m("cP5") > m("cB5"), "lepiej", "gorzej") & " niø S&P 500 o " & _
+                        Format$(Abs(m("cP5") - m("cB5")) * 100, "0.0") & " pkt proc. rocznie."
         End If
-        If mdd < -0.3 Then signals.Add "Duøe wahania: najwiÍkszy spadek w 10 latach " & Format$(mdd, "0%") & "."
-        If isEtf And nTtm = 0 Then signals.Add "ETF akumulujπcy - dywidendy zostajπ w funduszu (widaÊ je w zwrocie, nie jako wyp≥aty)."
-        SectionTitle ws, 44, "Na co zwrÛciÊ uwagÍ (fakty, nie rekomendacja)"
-        sigRow = 45
+        If m("mdd") < -0.3 Then signals.Add "Duøe wahania: najwiÍkszy spadek w 10 latach " & Format$(m("mdd"), "0%") & "."
+        If m("divNA") Then signals.Add "ETF akumulujπcy - dywidendy zostajπ w funduszu (widaÊ je w zwrocie, nie jako wyp≥aty)."
+        SectionTitle ws, R_SIG, "Na co zwrÛciÊ uwagÍ (fakty, nie rekomendacja)"
+        sigRow = R_SIG + 1
         If signals.Count = 0 Then
             .Cells(sigRow, "B").Value = "Nic szczegÛlnego."
             .Cells(sigRow, "B").Font.Color = C_MUTED
@@ -342,11 +315,223 @@ Failed:
     If showMessage Then MsgBox "Sprawdzanie przerwane: " & Err.Description, vbExclamation, "Sprawdü spÛ≥kÍ"
 End Sub
 
+Private Function MetricOr(ByVal m As Object, ByVal key As String, ByVal fallback As Variant) As Variant
+    If m.Exists(key) Then MetricOr = m(key) Else MetricOr = fallback
+End Function
+
+' Wszystkie liczby dla jednego instrumentu (arkusz spÛ≥ki i lista obserwowanych liczπ tak samo).
+Private Function ComputeMetrics(ByRef cd As ChartData, ByRef bench As ChartData, ByRef fxUsd As ChartData, _
+                                ByRef fx As ChartData, ByVal curFx As Boolean) As Object
+    Dim m As Object
+    Dim yrs As Variant
+    Dim i As Long, k As Long, y As Long, idx As Long
+    Dim res As Double
+    Dim annual(0 To 10) As Double, yearList(0 To 10) As Long
+    Dim annV As Variant, yrV As Variant
+    Dim ttm As Double, nTtm As Long, yld As Double
+    Dim avgYld5 As Double, nAvg As Long, yePx As Double
+    Dim payYears As Long, upYears As Long, cuts As Long
+    Dim mdd As Double, peakD As Date, troughD As Date, recM As Long, curDD As Double
+    Dim paidMonth(1 To 12) As Boolean
+    Dim mText As String, freq As String
+    Dim isEtf As Boolean, divNA As Boolean
+    Dim dc As Collection, lc As Collection
+    Dim g5 As Double, hasG5 As Boolean
+    Dim mNames As Variant
+
+    Set m = CreateObject("Scripting.Dictionary")
+    isEtf = (UCase$(cd.instType) = "ETF" Or UCase$(cd.instType) = "MUTUALFUND")
+    m("isEtf") = isEtf
+
+    ' Zwroty.
+    yrs = Array(1, 3, 5, 10)
+    For i = 0 To 3
+        If Cagr(cd, yrs(i), res) Then m("cC" & yrs(i)) = res
+        If curFx Then
+            If CagrConv(cd, fx, yrs(i), res) Then m("cP" & yrs(i)) = res
+        ElseIf m.Exists("cC" & yrs(i)) Then
+            m("cP" & yrs(i)) = m("cC" & yrs(i))
+        End If
+        If CagrConv(bench, fxUsd, yrs(i), res) Then m("cB" & yrs(i)) = res
+    Next i
+    MaxDrawdown cd, mdd, peakD, troughD, recM, curDD
+    m("mdd") = mdd
+    m("peak") = peakD
+    m("trough") = troughD
+    m("rec") = recM
+    m("curDD") = curDD
+
+    ' Dywidendy: kwoty roczne (11 lat: 10 pe≥nych + bieøπcy), 12 mies., miesiπce wyp≥at.
+    y = Year(Date)
+    For k = 0 To 10
+        yearList(k) = y - 10 + k
+    Next k
+    For k = 1 To cd.divCnt
+        idx = Year(cd.divD(k)) - (y - 10)
+        If idx >= 0 And idx <= 10 Then annual(idx) = annual(idx) + cd.divA(k)
+        If cd.divD(k) > Date - 365 Then
+            ttm = ttm + cd.divA(k)
+            nTtm = nTtm + 1
+            paidMonth(Month(cd.divD(k))) = True
+        End If
+    Next k
+    If cd.price > 0 Then yld = ttm / cd.price
+    If annual(9) > 0 And annual(4) > 0 Then
+        g5 = (annual(9) / annual(4)) ^ (1 / 5) - 1
+        hasG5 = True
+        m("g5") = g5
+    End If
+    For k = 9 To 0 Step -1
+        If annual(k) > 0 Then payYears = payYears + 1 Else Exit For
+    Next k
+    For k = 9 To 1 Step -1
+        If annual(k - 1) > 0 And annual(k) > annual(k - 1) * 1.0001 Then upYears = upYears + 1 Else Exit For
+    Next k
+    For k = 1 To 9
+        If annual(k - 1) > 0 And annual(k) < annual(k - 1) * 0.98 Then cuts = cuts + 1
+    Next k
+    Select Case nTtm
+        Case 0: freq = IIf(isEtf, "brak wyp≥at (ETF akumulujπcy)", "brak wyp≥at")
+        Case 1: freq = "raz w roku"
+        Case 2: freq = "co pÛ≥ roku"
+        Case 3 To 5: freq = "co kwarta≥"
+        Case Else: freq = "co miesiπc"
+    End Select
+    mNames = Array("sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paü", "lis", "gru")
+    For k = 1 To 12
+        If paidMonth(k) Then mText = mText & IIf(Len(mText) > 0, ", ", "") & mNames(k - 1)
+    Next k
+    For k = 5 To 9
+        yePx = PriceAtYearEnd(cd, yearList(k))
+        If annual(k) > 0 And yePx > 0 Then
+            avgYld5 = avgYld5 + annual(k) / yePx
+            nAvg = nAvg + 1
+        End If
+    Next k
+    If nAvg > 0 Then avgYld5 = avgYld5 / nAvg
+    divNA = (isEtf And nTtm = 0 And payYears = 0)
+
+    ReDim annV(0 To 10)
+    ReDim yrV(0 To 10)
+    For k = 0 To 10
+        annV(k) = annual(k)
+        yrV(k) = yearList(k)
+    Next k
+    m("annual") = annV
+    m("years") = yrV
+    m("ttm") = ttm
+    m("nTtm") = nTtm
+    m("yld") = yld
+    m("pay") = payYears
+    m("up") = upYears
+    m("cuts") = cuts
+    m("freq") = freq
+    m("months") = mText
+    m("avgYld5") = avgYld5
+    m("divNA") = divNA
+
+    ' Testy "x/6" (jak w Simply Wall St): proste warunki spe≥nia / nie spe≥nia.
+    Set dc = New Collection
+    dc.Add Array("Stopa dywidendy powyøej 2% (" & Format$(yld, "0.0%") & ")", yld > 0.02)
+    dc.Add Array("Wyp≥aty co roku od co najmniej 10 lat (" & payYears & ")", payYears >= 10)
+    dc.Add Array("Podwyøki od co najmniej 5 lat z rzÍdu (" & upYears & ")", upYears >= 5)
+    If hasG5 Then
+        dc.Add Array("Wzrost dywidendy w 5 lat powyøej 3% rocznie (" & Format$(g5, "0.0%") & ")", g5 > 0.03)
+    Else
+        dc.Add Array("Wzrost dywidendy w 5 lat powyøej 3% rocznie (brak danych)", False)
+    End If
+    dc.Add Array("Bez obniøki dywidendy w 10 lat (obniøki: " & cuts & ")", cuts = 0 And payYears > 0)
+    If avgYld5 > 0 Then
+        dc.Add Array("Stopa wyøsza niø jej úrednia z 5 lat (" & Format$(avgYld5, "0.0%") & ")", yld > avgYld5)
+    Else
+        dc.Add Array("Stopa wyøsza niø jej úrednia z 5 lat (brak danych)", False)
+    End If
+    Set lc = New Collection
+    If m.Exists("cP5") And m.Exists("cB5") Then
+        lc.Add Array("5 lat: lepiej niø S&P 500 w z≥otych (" & Format$(m("cP5"), "0.0%") & " vs " & Format$(m("cB5"), "0.0%") & " rocznie)", m("cP5") > m("cB5"))
+    Else
+        lc.Add Array("5 lat: lepiej niø S&P 500 w z≥otych (za krÛtka historia)", False)
+    End If
+    If m.Exists("cP10") And m.Exists("cB10") Then
+        lc.Add Array("10 lat: lepiej niø S&P 500 w z≥otych (" & Format$(m("cP10"), "0.0%") & " vs " & Format$(m("cB10"), "0.0%") & " rocznie)", m("cP10") > m("cB10"))
+    Else
+        lc.Add Array("10 lat: lepiej niø S&P 500 w z≥otych (za krÛtka historia)", False)
+    End If
+    If m.Exists("cP10") Then
+        lc.Add Array("10 lat: zarobek w z≥otych (" & Format$(m("cP10"), "0.0%") & " rocznie)", m("cP10") > 0)
+    Else
+        lc.Add Array("10 lat: zarobek w z≥otych (za krÛtka historia)", False)
+    End If
+    lc.Add Array("NajwiÍkszy spadek p≥ytszy niø 40% (" & Format$(mdd, "0%") & ")", mdd > -0.4)
+    lc.Add Array("Spadek odrobiony w mniej niø 2 lata" & IIf(recM >= 0, " (" & recM & " mies.)", " (jeszcze nie)"), (recM >= 0 And recM < 24) Or mdd > -0.1)
+    lc.Add Array("Kurs blisko szczytu z 10 lat (" & Format$(curDD, "0%") & ")", curDD > -0.15)
+    Set m("divChecks") = dc
+    Set m("ltChecks") = lc
+    m("divScore") = CountPass(dc)
+    m("ltScore") = CountPass(lc)
+    Set ComputeMetrics = m
+End Function
+
+Private Function CountPass(ByVal c As Collection) As Long
+    Dim it As Variant
+    For Each it In c
+        If it(1) Then CountPass = CountPass + 1
+    Next it
+End Function
+
+Private Sub RenderScore(ByVal ws As Worksheet, ByVal m As Object)
+    Dim it As Variant
+    Dim r As Long
+    SectionTitle ws, R_SCORE, "Ocena: proste testy (spe≥nia / nie spe≥nia), nie rekomendacja"
+    If m("divNA") Then
+        Tile ws, R_SCORE + 1, "B", "Dywidenda", "nie dotyczy (ETF akumulujπcy)", "@"
+    Else
+        Tile ws, R_SCORE + 1, "B", "Dywidenda", m("divScore") & " / 6", "@"
+    End If
+    Tile ws, R_SCORE + 1, "D", "D≥ugi termin", m("ltScore") & " / 6", "@"
+    ws.Cells(R_SCORE + 2, "B").Font.Color = ScoreColor(m("divScore"), m("divNA"))
+    ws.Cells(R_SCORE + 2, "D").Font.Color = ScoreColor(m("ltScore"), False)
+    r = R_SCORE + 3
+    For Each it In m("divChecks")
+        CheckLine ws.Cells(r, "B"), it, m("divNA")
+        r = r + 1
+    Next it
+    r = R_SCORE + 3
+    For Each it In m("ltChecks")
+        CheckLine ws.Cells(r, "D"), it, False
+        r = r + 1
+    Next it
+End Sub
+
+Private Function ScoreColor(ByVal n As Long, ByVal na As Boolean) As Long
+    If na Then
+        ScoreColor = C_MUTED
+    ElseIf n >= 4 Then
+        ScoreColor = C_OK
+    ElseIf n >= 2 Then
+        ScoreColor = C_WARN
+    Else
+        ScoreColor = C_BAD
+    End If
+End Function
+
+Private Sub CheckLine(ByVal c As Range, ByVal it As Variant, ByVal na As Boolean)
+    c.Value = IIf(it(1), ChrW(10003), ChrW(10007)) & "  " & it(0)
+    c.Font.Size = 9
+    If na Then
+        c.Font.Color = C_MUTED
+    ElseIf it(1) Then
+        c.Font.Color = C_OK
+    Else
+        c.Font.Color = C_BAD
+    End If
+End Sub
+
 Private Sub ClearResults(ByVal ws As Worksheet)
     Do While ws.ChartObjects.Count > 0
         ws.ChartObjects(1).Delete
     Loop
-    With ws.Range("B6:G80")
+    With ws.Range("B6:G100")
         .UnMerge
         .ClearContents
         .ClearFormats
@@ -357,7 +542,7 @@ Private Sub ClearResults(ByVal ws As Worksheet)
         .Font.Bold = False
     End With
     On Error Resume Next
-    ws.Range("B6:G80").FormatConditions.Delete
+    ws.Range("B6:G100").FormatConditions.Delete
     On Error GoTo 0
     ws.Range(ws.Cells(1, CHART_COL), ws.Cells(20, CHART_COL).Offset(0, 1)).ClearContents
 End Sub
@@ -404,7 +589,7 @@ End Sub
 Private Sub BuildDividendChart(ByVal ws As Worksheet)
     Dim co As ChartObject
     Dim s As Series
-    Set co = ws.ChartObjects.Add(ws.Range("B26").Left, ws.Range("B26").Top, ws.Range("B1:G1").Width, ws.Range("B26:B38").Height)
+    Set co = ws.ChartObjects.Add(ws.Range("B" & R_CHART).Left, ws.Range("B" & R_CHART).Top, ws.Range("B1:G1").Width, ws.Range("B" & R_CHART & ":B" & (R_CHART + 12)).Height)
     co.Name = "WykresDywidendSpolki"
     With co.Chart
         .ChartType = xlColumnClustered
@@ -432,44 +617,162 @@ Private Sub BuildDividendChart(ByVal ws As Worksheet)
 End Sub
 
 ' Twoja pozycja: arkusz Notowania (symbol w kolumnie S) -> Pozycje i dywidendy z arkusza Dane.
-Private Sub WritePosition(ByVal ws As Worksheet, ByVal sym As String, ByRef cd As ChartData, ByVal ttm As Double, _
+Private Sub WritePosition(ByVal ws As Worksheet, ByVal sym As String, ByRef cd As ChartData, ByVal m As Object, _
                           ByVal curFx As Boolean, ByRef fx As ChartData)
     Dim wsQ As Worksheet, wsP As Worksheet
     Dim qRow As Long, pRow As Long
     Dim nm As String
-    Dim units As Double, cost As Double, value As Double
+    Dim units As Double, cost As Double, posValue As Double
     Dim fxNow As Double
     Dim got As Variant
+    Dim yoc As Double, income As Double
 
     Set wsQ = ThisWorkbook.Worksheets("Notowania")
     Set wsP = ThisWorkbook.Worksheets("Pozycje")
     qRow = FindQuoteByYahooSymbol(wsQ, sym)
-    ws.Range("B40").Value = "Twoja pozycja"
-    ws.Range("B40").Font.Size = 12
-    ws.Range("B40").Font.Bold = True
+    SectionTitle ws, R_POS, "Twoja pozycja"
     If qRow = 0 Then
-        ws.Range("B41").Value = "Nie masz tej pozycji w portfelu."
-        ws.Range("B41").Font.Color = C_MUTED
+        ws.Cells(R_POS + 1, "B").Value = "Nie masz tej pozycji w portfelu."
+        ws.Cells(R_POS + 1, "B").Font.Color = C_MUTED
         Exit Sub
     End If
     pRow = qRow - QUOTE_ROW_OFFSET
     nm = CStr(wsQ.Cells(qRow, "A").Value)
     units = NumVal(wsP.Cells(pRow, "D").Value)
     cost = NumVal(wsP.Cells(pRow, "F").Value)
-    value = NumVal(wsP.Cells(pRow, "G").Value)
+    posValue = NumVal(wsP.Cells(pRow, "G").Value)
     fxNow = 1
     If curFx And fx.ok And fx.cnt > 0 Then fxNow = fx.px(fx.cnt)
     On Error Resume Next
     got = Application.Evaluate("=IFERROR(SUMIFS(INDEX(" & DATA_SHEET & "!$AP$2#,0,5),INDEX(" & DATA_SHEET & "!$AP$2#,0,2),""" & Replace(nm, """", """""") & """),0)")
     On Error GoTo 0
     If Not IsNumeric(got) Then got = 0
-    Tile ws, 41, "B", "Liczba jednostek", units, "0.####"
-    Tile ws, 41, "C", "WartoúÊ", value, "#,##0.00 ""z≥"""
-    Tile ws, 41, "D", "Zysk / strata", value - cost, "+#,##0.00 ""z≥"";-#,##0.00 ""z≥"";0.00 ""z≥"""
-    If cost > 0 Then Tile ws, 41, "E", "Stopa dywidendy od Twojego kosztu", ttm * units * fxNow / cost, "0.00%"
-    Tile ws, 41, "F", "Otrzymane dywidendy (netto)", got, "#,##0.00 ""z≥"""
-    If value - cost > 0 Then ws.Range("D42").Font.Color = C_OK
-    If value - cost < 0 Then ws.Range("D42").Font.Color = C_BAD
+    income = m("ttm") * units * fxNow * (1 - WithholdingRate(cd.cur))
+    If cost > 0 Then yoc = m("ttm") * units * fxNow / cost
+
+    Tile ws, R_POS + 1, "B", "Liczba jednostek", units, "0.####"
+    Tile ws, R_POS + 1, "C", "WartoúÊ", posValue, "#,##0.00 ""z≥"""
+    Tile ws, R_POS + 1, "D", "Zysk / strata", posValue - cost, "+#,##0.00 ""z≥"";-#,##0.00 ""z≥"";0.00 ""z≥"""
+    Tile ws, R_POS + 1, "E", "Otrzymane dywidendy (netto)", got, "#,##0.00 ""z≥"""
+    If posValue - cost > 0 Then ws.Cells(R_POS + 2, "D").Font.Color = C_OK
+    If posValue - cost < 0 Then ws.Cells(R_POS + 2, "D").Font.Color = C_BAD
+
+    Tile ws, R_POS + 3, "B", "Dywidendy na rok (netto, szacunek)", income, "#,##0.00 ""z≥"""
+    Tile ws, R_POS + 3, "C", "Stopa od Twojego kosztu", yoc, "0.00%"
+    If m.Exists("g5") And yoc > 0 Then
+        Tile ws, R_POS + 3, "D", "Stopa od kosztu za 5 lat*", yoc * (1 + m("g5")) ^ 5, "0.00%"
+        Tile ws, R_POS + 3, "E", "Stopa od kosztu za 10 lat*", yoc * (1 + m("g5")) ^ 10, "0.00%"
+        ws.Cells(R_POS + 5, "B").Value = "* gdyby dywidenda dalej ros≥a jak úrednio przez 5 lat (" & Format$(m("g5"), "0.0%") & _
+                                         " rocznie), bez dokupowania. Podatek u ürÛd≥a: " & Format$(WithholdingRate(cd.cur), "0%") & "."
+        ws.Cells(R_POS + 5, "B").Font.Size = 8.5
+        ws.Cells(R_POS + 5, "B").Font.Color = C_MUTED
+    End If
+End Sub
+
+' ---------------------------------------------------------------------------
+' LISTA OBSERWOWANYCH (kolumny J:Q): symbol w J, reszta liczy siÍ przyciskiem.
+' ---------------------------------------------------------------------------
+Public Sub RefreshWatchlistNow(Optional ByVal fromButton As Boolean = False)
+    RefreshWatchlist True
+End Sub
+
+Public Sub RefreshWatchlist(Optional ByVal showMessage As Boolean = False)
+    Dim ws As Worksheet
+    Dim r As Long, n As Long, nOk As Long
+    Dim sym As String
+    Dim cd As ChartData, bench As ChartData, fxUsd As ChartData, fx As ChartData
+    Dim fxCur As String
+    Dim curFx As Boolean
+    Dim m As Object
+
+    On Error GoTo Failed
+    Set ws = ThisWorkbook.Worksheets(STOCK_SHEET)
+    Application.ScreenUpdating = False
+    Application.StatusBar = "Pobieranie S&P 500 i USD/PLN..."
+    FetchMonthly BENCH_SYMBOL, bench
+    FetchMonthly "USDPLN=X", fxUsd
+    For r = W_FIRST To W_LAST
+        ws.Range(ws.Cells(r, "K"), ws.Cells(r, "Q")).ClearContents
+        ws.Range(ws.Cells(r, "K"), ws.Cells(r, "Q")).Font.Color = C_FG
+        sym = UCase$(Trim$(CStr(ws.Cells(r, "J").Value)))
+        If Len(sym) = 0 Then GoTo NextRow
+        n = n + 1
+        ws.Cells(r, "J").Value = sym
+        Application.StatusBar = "Lista obserwowanych: " & sym & "..."
+        FetchMonthly sym, cd
+        If Not cd.ok Then
+            ws.Cells(r, "K").Value = "brak danych - sprawdü symbol"
+            ws.Cells(r, "K").Font.Color = C_BAD
+            GoTo NextRow
+        End If
+        curFx = (UCase$(cd.cur) <> "PLN")
+        If curFx Then
+            If UCase$(cd.cur) = "USD" Then
+                fx = fxUsd
+            ElseIf UCase$(cd.cur) <> fxCur Then
+                FetchMonthly UCase$(cd.cur) & "PLN=X", fx
+                fxCur = UCase$(cd.cur)
+            End If
+            If UCase$(cd.cur) = "USD" Then fxCur = ""
+        End If
+        Set m = ComputeMetrics(cd, bench, fxUsd, fx, curFx)
+        ws.Cells(r, "K").Value = IIf(Len(cd.instName) > 0, cd.instName, sym)
+        If m("divNA") Then
+            ws.Cells(r, "L").Value = "-"
+        Else
+            ws.Cells(r, "L").Value = m("divScore") & "/6"
+            ws.Cells(r, "L").Font.Color = ScoreColor(m("divScore"), False)
+        End If
+        ws.Cells(r, "M").Value = m("ltScore") & "/6"
+        ws.Cells(r, "M").Font.Color = ScoreColor(m("ltScore"), False)
+        ws.Cells(r, "N").Value = m("yld")
+        ws.Cells(r, "O").Value = MetricOr(m, "g5", "-")
+        ws.Cells(r, "P").Value = MetricOr(m, "cP5", "-")
+        ws.Cells(r, "Q").Value = m("mdd")
+        nOk = nOk + 1
+NextRow:
+    Next r
+    ws.Range("J5").Value = "Odúwieøono " & Format$(Now, "dd.mm.yyyy hh:mm") & " (" & nOk & "/" & n & ")."
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+    Exit Sub
+Failed:
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+    If showMessage Then MsgBox "Odúwieøanie listy przerwane: " & Err.Description, vbExclamation, "Lista obserwowanych"
+End Sub
+
+Private Sub SetupWatchlist(ByVal ws As Worksheet, ByVal keep As Variant)
+    With ws
+        .Columns("I").ColumnWidth = 3
+        .Columns("J").ColumnWidth = 11
+        .Columns("K").ColumnWidth = 26
+        .Columns("L:Q").ColumnWidth = 11
+        .Range("J4").Value = "Lista obserwowanych"
+        .Range("J4").Font.Size = 12
+        .Range("J4").Font.Bold = True
+        .Range("J5").Font.Size = 8.5
+        .Range("J5").Font.Color = C_MUTED
+        .Range(.Cells(W_HDR, "J"), .Cells(W_HDR, "Q")).Value = Array("Symbol", "Nazwa", "Dywidenda (test)", "D≥ugi termin (test)", _
+            "Stopa dywidendy", "Wzrost dyw. 5 lat", "Zwrot 5 lat (PLN, rocznie)", "Najw. spadek 10 lat")
+        StyleTableHeader .Range(.Cells(W_HDR, "J"), .Cells(W_HDR, "Q"))
+        .Range(.Cells(W_HDR, "J"), .Cells(W_HDR, "Q")).WrapText = True
+        .Rows(W_HDR).RowHeight = 30
+        StyleTableBody .Range(.Cells(W_FIRST, "J"), .Cells(W_LAST, "Q"))
+        With .Range(.Cells(W_FIRST, "J"), .Cells(W_LAST, "J"))
+            .Interior.Color = C_INPUT
+            .Borders.Color = C_BORDER
+            .NumberFormat = "@"
+        End With
+        .Range(.Cells(W_FIRST, "L"), .Cells(W_LAST, "Q")).HorizontalAlignment = xlRight
+        .Range(.Cells(W_FIRST, "N"), .Cells(W_LAST, "N")).NumberFormat = "0.00%"
+        .Range(.Cells(W_FIRST, "O"), .Cells(W_LAST, "P")).NumberFormat = "+0.0%;-0.0%;0.0%"
+        .Range(.Cells(W_FIRST, "Q"), .Cells(W_LAST, "Q")).NumberFormat = "0%"
+        .Cells(W_LAST + 1, "J").Value = "Wpisz symbole w kolumnie J i kliknij ODåWIEØ LIST . Øeby obejrzeÊ szczegÛ≥y, przepisz symbol do C4 i kliknij SPRAWDè."
+        .Cells(W_LAST + 1, "J").Font.Size = 8.5
+        .Cells(W_LAST + 1, "J").Font.Color = C_MUTED
+        If IsArray(keep) Then .Range(.Cells(W_FIRST, "J"), .Cells(W_LAST, "Q")).Value = keep
+    End With
 End Sub
 
 ' åredni roczny zwrot (z dywidendami) z ostatnich n lat, w walucie notowaÒ.

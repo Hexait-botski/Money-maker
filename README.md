@@ -117,7 +117,16 @@ z ~11 lat z dywidendami (Yahoo). Pokazuje: cenę i zakres 52 tygodni; średni ro
 w walucie i w złotych na tle S&P 500 (SPY z dywidendami, w PLN); największy spadek i czas odrabiania; dywidendy
 (stopa z 12 mies., wykres rocznych kwot z 10 lat, średni wzrost z 5 lat, lata wypłat i podwyżek z rzędu,
 częstotliwość, ETF akumulujący/dystrybucyjny); Twoją pozycję (jednostki, wartość, zysk, stopa od kosztu,
-otrzymane dywidendy) i krótkie sygnały faktów. Bez wskaźników wyceny.
+otrzymane dywidendy, dochód z dywidend na rok, stopa od kosztu za 5 i 10 lat) i krótkie sygnały faktów. Bez wskaźników wyceny.
+
+Ocena „x/6” (wzorowana na Simply Wall St) w dwóch obszarach, każdy test spełnia / nie spełnia:
+- **Dywidenda:** stopa > 2%, wypłaty ≥ 10 lat z rzędu, podwyżki ≥ 5 lat z rzędu, wzrost dywidendy w 5 lat > 3% rocznie,
+  brak obniżki w 10 lat, stopa wyższa niż jej średnia z 5 lat (dla ETF akumulującego: nie dotyczy).
+- **Długi termin:** 5 i 10 lat lepiej niż S&P 500 w złotych, 10 lat na plusie, największy spadek płytszy niż 40%,
+  odrobiony w mniej niż 2 lata, kurs nie więcej niż 15% pod szczytem z 10 lat.
+
+**Lista obserwowanych** (kolumny J:Q tego arkusza): symbole w kolumnie J, przycisk ODŚWIEŻ LISTĘ liczy dla każdego
+oba wyniki x/6, stopę i wzrost dywidendy, zwrot z 5 lat w złotych i największy spadek.
 
 ## Dywidendy i podatek Belki
 

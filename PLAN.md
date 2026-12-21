@@ -2,7 +2,7 @@
 
 Obligacje: zrezygnowane (Dashboard i plik skupiają się na akcjach i ETF-ach); kod w historii gita (commit 5394560).
 
-## Arkusz „Sprawdź spółkę” – analiza akcji i ETF-ów (zrobione, moduł PortfelSpolka; lista obserwowanych – później)
+## Arkusz „Sprawdź spółkę” – analiza akcji i ETF-ów (zrobione, moduł PortfelSpolka, z oceną x/6, dochodem z dywidend i listą obserwowanych)
 
 Symbol albo wybór z listy pozycji → jedna strona z najważniejszymi informacjami pod
 długi termin i dywidendy. Bez wskaźników wyceny (C/Z itp.).
