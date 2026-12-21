@@ -26,6 +26,8 @@ Public Sub InstallPortfolioTools()
     BuildDashboard
     InstallStep = "BuildDividendsSheet"
     BuildDividendsSheet
+    InstallStep = "SetupStockSheet"
+    SetupStockSheet
     Application.StatusBar = "Pobieranie dywidend z Yahoo..."
     InstallStep = "SyncDividends"
     SyncDividends True
@@ -43,7 +45,8 @@ Public Sub InstallPortfolioTools()
            "- historia portfela zapisywana przy kaødej aktualizacji kursÛw," & vbCrLf & _
            "- arkusz ""Analiza"": portfel na tle S&P 500 i WIG (w z≥otych)," & vbCrLf & _
            "- arkusz ""Dywidendy"" z szacunkiem podatku Belki," & vbCrLf & _
-           "- eksporty z Trading 212 i XTB: przycisk WCZYTAJ EKSPORTY w arkuszu Analiza." & vbCrLf & vbCrLf & _
+           "- eksporty z Trading 212 i XTB: przycisk WCZYTAJ EKSPORTY w arkuszu Analiza," & vbCrLf & _
+           "- arkusz ""Sprawdü spÛ≥kÍ"" (akcje i ETF-y pod d≥ugi termin i dywidendy)." & vbCrLf & vbCrLf & _
            "Zapisz plik (Ctrl+S).", vbInformation, "Portfel inwestycyjny"
     Exit Sub
 
@@ -586,6 +589,7 @@ Public Sub BuildDashboard(Optional ByVal fromCode As Boolean = False)
     AddButton ws, "btnOpenEntryDashboard", "DODAJ TRANSAKCJE", x0 + 160, 102, 150, "OpenTransactionEntry", False
     AddButton ws, "btnOpenAnalysis", "ANALIZA", x0 + 320, 102, 110, "GoToAnalysis", False
     AddButton ws, "btnOpenDividends", "DYWIDENDY", x0 + 440, 102, 110, "GoToDividends", False
+    AddButton ws, "btnOpenStock", "SPRAWDè SP”£K ", x0 + 560, 102, 140, "GoToStockCheck", False
 
     ' 3) Kafelki z kluczowymi liczbami.
     y = 146

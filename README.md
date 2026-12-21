@@ -8,7 +8,7 @@ portfela nie jest tu przechowywany (patrz `.gitignore`).
 
 ## Zawartość
 
-Kod VBA jest podzielony na 7 modułów (każdy poniżej limitu ok. 64 KB na moduł):
+Kod VBA jest podzielony na 8 modułów (każdy poniżej limitu ok. 64 KB na moduł):
 
 | Plik | Opis |
 |---|---|
@@ -16,6 +16,7 @@ Kod VBA jest podzielony na 7 modułów (każdy poniżej limitu ok. 64 KB na modu
 | `vba/PortfelTransakcje.bas` | Arkusz „Nowe transakcje”, zapis do rejestru, dodawanie nowych instrumentów. |
 | `vba/PortfelWidoki.bas` | Instalator, Dashboard, arkusz Dane, przyciski, motyw. |
 | `vba/PortfelHistoria.bas` | Odtworzenie historii wartości portfela z eksportów brokerów. |
+| `vba/PortfelSpolka.bas` | Arkusz Sprawdź spółkę: analiza akcji i ETF-ów (zwroty, spadki, dywidendy). |
 | `vba/PortfelAnaliza.bas` | Arkusz Analiza: porównanie z S&P 500 i WIG, notowania indeksów z Yahoo. |
 | `vba/PortfelDywidendy.bas` | Arkusz Dywidendy, automat dywidend z Yahoo, szacunek podatku Belki. |
 | `vba/PortfelImport.bas` | Import historii z Trading 212 (CSV) i XTB (XLSX). |
@@ -107,6 +108,16 @@ liczy się ze wszystkich zapisanych operacji: na koniec każdego miesiąca jedno
 (w PLN) + gotówka, oraz wpłaty netto. Wynik trafia do `HistoriaPortfela` (godzina 23:59 = punkt odtworzony)
 i do tabeli `WycenaMiesieczna` w arkuszu Historia operacji. Bez wybierania plików makro przelicza z zapisanych operacji.
 Pliki są czytane tylko lokalnie.
+
+## Sprawdź spółkę (akcje i ETF-y)
+
+Arkusz **Sprawdź spółkę** (moduł `PortfelSpolka`, przycisk SPRAWDŹ SPÓŁKĘ na Dashboardzie): symbol Yahoo w `C4`
+(lista swoich pozycji albo dowolny, np. `KO`, `XTB.WA`, `VWCE.DE`) i przycisk SPRAWDŹ. Dane: miesięczne notowania
+z ~11 lat z dywidendami (Yahoo). Pokazuje: cenę i zakres 52 tygodni; średni roczny zwrot z dywidendami z 1/3/5/10 lat
+w walucie i w złotych na tle S&P 500 (SPY z dywidendami, w PLN); największy spadek i czas odrabiania; dywidendy
+(stopa z 12 mies., wykres rocznych kwot z 10 lat, średni wzrost z 5 lat, lata wypłat i podwyżek z rzędu,
+częstotliwość, ETF akumulujący/dystrybucyjny); Twoją pozycję (jednostki, wartość, zysk, stopa od kosztu,
+otrzymane dywidendy) i krótkie sygnały faktów. Bez wskaźników wyceny.
 
 ## Dywidendy i podatek Belki
 
