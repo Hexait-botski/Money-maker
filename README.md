@@ -120,7 +120,7 @@ Przycisk SZCZEGÓŁY na Dashboardzie (moduł `PortfelSzczegoly`); wszystko formu
 - **Sektory i kraje:** tabela `SektoryKraje` wypełniana wstępnie (popularne spółki, giełda), do poprawienia ręcznie;
   podział wartości portfela wg sektora i kraju. Nowe pozycje: przycisk DOPISZ NOWE SPÓŁKI.
 
-## Kalendarz dywidend i cel (arkusz Dywidendy, kolumny O:Q)
+## Kalendarz dywidend i cel (arkusz Dywidendy, pod wykresem 24 miesięcy)
 
 - **Kalendarz na 12 miesięcy:** wypłaty z ostatnich 12 miesięcy (data ustalenia prawa) przesunięte o rok, przy obecnej
   liczbie jednostek, netto w PLN (tabela `KalendarzDywidend` w arkuszu Dane, odświeżana razem z dywidendami przy

@@ -13,7 +13,7 @@ Option Explicit
 ' Wszystko formu³ami - odœwie¿a siê samo przy ka¿dej aktualizacji kursów.
 ' Dane wspólne: tabela w arkuszu Dane (CO2#), jedna pozycja w wierszu:
 '   1 nazwa, 2 grupa, 3 wartoœæ, 4 koszt, 5 zysk z kursu, 6 dywidendy, 7 razem,
-'   8 zwrot, 9 zmiana sesji %, 10 zmiana sesji PLN, 11 sektor, 12 kraj.
+'   8 zwrot, 9 zmiana sesji %, 10 zmiana sesji PLN, 11 sektor, 12 kraj, 13 ticker.
 ' ---------------------------------------------------------------------------
 Public Const DETAILS_SHEET As String = "Szczegó³y"
 Private Const MAP_TABLE As String = "SektoryKraje"
@@ -108,11 +108,12 @@ Public Sub SetupDetailsSheet(Optional ByVal fromCode As Boolean = False)
     StyleMapTable ws
 
     ' --- Wspólna tabela pozycji (Dane) ---
-    wsD.Range("CO1:CZ1").Value = Array("Nazwa", "Grupa", "Wartoœæ", "Koszt", "Zysk z kursu", "Dywidendy", "Razem", "Zwrot", _
-                                       "Sesja %", "Sesja PLN", "Sektor", "Kraj")
+    wsD.Range("CO1:DA1").Value = Array("Nazwa", "Grupa", "Wartoœæ", "Koszt", "Zysk z kursu", "Dywidendy", "Razem", "Zwrot", _
+                                       "Sesja %", "Sesja PLN", "Sektor", "Kraj", "Ticker")
     SetF2 wsD.Range(BASE_CELL), "=LET(nazwy,Pozycje!$B$5:$B$500,grupy,Pozycje!$A$5:$A$500,wart,Pozycje!$G$5:$G$500," & _
         "koszt,Pozycje!$F$5:$F$500,zysk,Pozycje!$H$5:$H$500,zwrot,Pozycje!$I$5:$I$500," & _
-        "cena,Notowania!$T$7:$T$502,pop,Notowania!$Y$7:$Y$502," & _
+        "cena,Notowania!$T$7:$T$502,pop,Notowania!$Y$7:$Y$502,tick,Notowania!$B$7:$B$502," & _
+        "tKrotki,IFERROR(MID(tick,FIND("":"",tick)+1,20),tick)," & _
         "maska,(nazwy<>"""")*ISNUMBER(wart)," & _
         "dyw,IFERROR(SUMIFS(INDEX(" & DATA_SHEET & "!$AP$2#,0,5),INDEX(" & DATA_SHEET & "!$AP$2#,0,2),nazwy),IF(nazwy="""",0,0))," & _
         "sesja,IF(ISNUMBER(cena)*ISNUMBER(pop),IF(pop>0,cena/pop-1,""""),"""")," & _
@@ -120,7 +121,7 @@ Public Sub SetupDetailsSheet(Optional ByVal fromCode As Boolean = False)
         "sekt,IFERROR(XLOOKUP(nazwy," & MAP_TABLE & "[Spó³ka]," & MAP_TABLE & "[Sektor],""""),IF(nazwy="""","""",""""))," & _
         "kraj,IFERROR(XLOOKUP(nazwy," & MAP_TABLE & "[Spó³ka]," & MAP_TABLE & "[Kraj],""""),IF(nazwy="""","""",""""))," & _
         "IF(SUM(maska)=0,"""",SORTBY(FILTER(HSTACK(nazwy,grupy,wart,koszt,zysk,dyw,zysk+dyw,zwrot,sesja,sesjaPln," & _
-        "IF(sekt="""",""nieprzypisane"",sekt),IF(kraj="""",""nieprzypisane"",kraj)),maska),FILTER(wart,maska),-1)))"
+        "IF(sekt="""",""nieprzypisane"",sekt),IF(kraj="""",""nieprzypisane"",kraj),tKrotki),maska),FILTER(wart,maska),-1)))"
 
     With ws
         ' --- Ostatnia sesja ---
@@ -163,12 +164,15 @@ Public Sub SetupDetailsSheet(Optional ByVal fromCode As Boolean = False)
         For r = 0 To MAP_ROWS - 1
             For c = 0 To MAP_COLS - 1
                 k = k + 1
-                SetF2 .Cells(R_MAP + 1 + r * 2, 2 + c), "=IFERROR(INDEX(" & baseRef & "," & k & ",1)&""  (""&FIXED(INDEX(" & baseRef & "," & k & ",3)/SUM(INDEX(" & baseRef & ",0,3))*100,1)&""%)"","""")"
+                ' D³uga nazwa (np. ETF) -> krótki ticker.
+                SetF2 .Cells(R_MAP + 1 + r * 2, 2 + c), "=IFERROR(LET(nz,INDEX(" & baseRef & "," & k & ",1),tk,INDEX(" & baseRef & "," & k & ",13)," & _
+                      "IF(LEN(nz)>16,tk,nz)&""  (""&FIXED(INDEX(" & baseRef & "," & k & ",3)/SUM(INDEX(" & baseRef & ",0,3))*100,1)&""%)""),"""")"
                 SetF2 .Cells(R_MAP + 2 + r * 2, 2 + c), "=IFERROR(INDEX(" & baseRef & "," & k & ",8),"""")"
             Next c
             With .Range(.Cells(R_MAP + 1 + r * 2, 2), .Cells(R_MAP + 1 + r * 2, 1 + MAP_COLS))
-                .WrapText = True
-                .Font.Size = 8.5
+                .WrapText = False
+                .ShrinkToFit = True
+                .Font.Size = 9
                 .VerticalAlignment = xlBottom
                 .HorizontalAlignment = xlCenter
             End With
@@ -357,8 +361,11 @@ Private Sub BreakdownTable(ByVal ws As Worksheet, ByVal col As String, ByVal r A
     ws.Range(c2 & (r + 2) & ":" & c2 & (r + 15)).NumberFormat = "#,##0 ""z³"""
     ws.Range(c3 & (r + 2) & ":" & c3 & (r + 15)).NumberFormat = "0.0%"
     ws.Range(c2 & (r + 2) & ":" & c3 & (r + 15)).HorizontalAlignment = xlRight
+    ws.Range(col & (r + 2) & ":" & col & (r + 15)).HorizontalAlignment = xlLeft
+    ' Ciemny, jednolity pasek - bia³a liczba pozostaje czytelna.
     With ws.Range(c3 & (r + 2) & ":" & c3 & (r + 15)).FormatConditions.AddDatabar
-        .BarColor.Color = C_ACCENT
+        .BarColor.Color = RGB(37, 70, 160)
+        .BarFillType = xlDataBarFillSolid
         .ShowValue = True
     End With
 End Sub
