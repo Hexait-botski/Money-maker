@@ -1,6 +1,13 @@
 Attribute VB_Name = "PortfelDywidendy"
 Option Explicit
 
+' Kalendarz dywidend (prognoza 12 mies.) - tabela w arkuszu Dane.
+Public Const CAL_TABLE As String = "KalendarzDywidend"
+Public Const CAL_ANCHOR As String = "CG1"
+' Kalendarz i cel w arkuszu Dywidendy (kolumny O:Q).
+Private Const CAL_ROW As Long = 4
+Private Const GOAL_ROW As Long = 31
+
 ' ---------------------------------------------------------------------------
 ' ARKUSZ "DYWIDENDY" (+ dodatkowo szacunek podatku Belki)
 ' ród³o: wpisy typu Dywidenda w arkuszu Transakcje (lista w Dane!AP2#:
@@ -14,7 +21,7 @@ Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
     Dim ws As Worksheet, wsD As Worksheet
     Dim co As ChartObject
     Dim s As Series
-    Dim keepYear As Variant, keepRates As Variant
+    Dim keepYear As Variant, keepRates As Variant, keepGoal As Variant
     Dim n As Long, i As Long
     Dim compRow As Long, histRow As Long
     Dim labels As Variant
@@ -39,6 +46,7 @@ Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
         For i = 0 To 3
             If IsNumeric(ws.Cells(15 + i, "M").Value) And Not IsEmpty(ws.Cells(15 + i, "M").Value) Then keepRates(i) = ws.Cells(15 + i, "M").Value
         Next i
+        If CStr(ws.Cells(GOAL_ROW, "O").Value) = "Cel" Then keepGoal = ws.Range(ws.Cells(GOAL_ROW + 1, "P"), ws.Cells(GOAL_ROW + 4, "P")).Value
         Do While ws.ChartObjects.Count > 0
             ws.ChartObjects(1).Delete
         Loop
@@ -175,6 +183,7 @@ Public Sub BuildDividendsSheet(Optional ByVal fromCode As Boolean = False)
     ws.Range(ws.Cells(histRow + 1, "D"), ws.Cells(histRow + 200, "F")).NumberFormat = "#,##0.00"
 
     BuildBelkaPanel ws, keepYear, keepRates
+    BuildCalendarAndGoal ws, keepGoal
 End Sub
 
 ' Dodatek: szacunek podatku Belki (19%) za wybrany rok.
@@ -290,7 +299,8 @@ Public Function SyncDividends(ByVal force As Boolean) As Boolean
     Dim fx As Double, w As Double, units As Double
     Dim threshold As Date, trackStart As Date
     Dim dps12 As Double, lastEx As Date, priceCur As Double, unitsNow As Double, costNow As Double
-    Dim autoRows As Collection, fRows As Collection
+    Dim autoRows As Collection, fRows As Collection, calRows As Collection
+    Dim loCalendar As ListObject
     Dim item As Variant, okAny As Boolean
     Dim lastSync As Variant
 
@@ -321,6 +331,7 @@ Public Function SyncDividends(ByVal force As Boolean) As Boolean
     initRows = wsT.Range("B7:D29").Value
     Set autoRows = New Collection
     Set fRows = New Collection
+    Set calRows = New Collection
 
     lastQ = wsQ.Cells(wsQ.Rows.Count, "S").End(xlUp).Row
     For r = 7 To lastQ
@@ -370,6 +381,14 @@ Public Function SyncDividends(ByVal force As Boolean) As Boolean
                 End If
                 fRows.Add Array(nm, dps12, cur, unitsNow, Round(dps12 * unitsNow * fx * (1 - w), 2), _
                                 IIf(priceCur > 0, dps12 / priceCur, 0), costNow, IIf(lastEx > 0, lastEx, Empty))
+                ' Kalendarz: wyp³aty z ostatnich 12 mies. przesuniête o rok, obecna liczba jednostek.
+                If unitsNow > 0 Then
+                    For k = 1 To cnt
+                        If exDates(k) > Date - 365 And exDates(k) <= Date Then
+                            calRows.Add Array(DateAdd("yyyy", 1, exDates(k)), nm, Round(amounts(k) * unitsNow * fx * (1 - w), 2))
+                        End If
+                    Next k
+                End If
             End If
             Sleep 150
         End If
@@ -406,6 +425,18 @@ Public Function SyncDividends(ByVal force As Boolean) As Boolean
         loFc.ListColumns(6).DataBodyRange.NumberFormat = "0.00%"
         loFc.ListColumns(7).DataBodyRange.NumberFormat = "#,##0.00"
         loFc.ListColumns(8).DataBodyRange.NumberFormat = "dd.mm.yyyy"
+    End If
+
+    Set loCalendar = FindTable(CAL_TABLE)
+    If Not loCalendar Is Nothing Then
+        If Not loCalendar.DataBodyRange Is Nothing Then loCalendar.DataBodyRange.Delete
+        For Each item In calRows
+            loCalendar.ListRows.Add.Range.Value = item
+        Next item
+        If Not loCalendar.DataBodyRange Is Nothing Then
+            loCalendar.ListColumns(1).DataBodyRange.NumberFormat = "dd.mm.yyyy"
+            loCalendar.ListColumns(3).DataBodyRange.NumberFormat = "#,##0.00"
+        End If
     End If
 
     wsD.Range("AB30").Value = Now
@@ -583,6 +614,7 @@ Public Sub SetupDividendTables(ByVal wsD As Worksheet)
     EnsureTable wsD, DIV_FORECAST_TABLE, "BI1", Array("Spó³ka", "Dywidenda na akcjê 12 mies.", "Waluta", "Liczba jednostek", _
                 "Prognoza 12 mies. netto (PLN)", "Stopa dywidendy", "Koszt pozycji (PLN)", "Ostatnia dywidenda")
     EnsureTable wsD, REALIZED_TABLE, "BS1", Array("Data", "Spó³ka", "Wynik (PLN)", "Klucz")
+    EnsureTable wsD, CAL_TABLE, CAL_ANCHOR, Array("Data", "Spó³ka", "Kwota netto (PLN)")
 
     If Not IsDate(wsD.Range("AB31").Value) Then wsD.Range("AB31").Value = Date
     wsD.Range("AB31").NumberFormat = "dd.mm.yyyy"
@@ -617,3 +649,172 @@ Public Function StartDateFor(ByVal nm As String, ByVal fallback As Date) As Date
         End If
     Next r
 End Function
+
+' ---------------------------------------------------------------------------
+' KALENDARZ DYWIDEND (12 mies.) I CEL - arkusz Dywidendy, kolumny O:Q.
+' Kalendarz: wyp³aty z ostatnich 12 mies. przesuniête o rok (data ustalenia
+' prawa), obecna liczba jednostek, netto w PLN (tabela KalendarzDywidend).
+' Cel: dywidendy miesiêcznie i wartoœæ portfela; termin liczony funkcj¹ NPER
+' (zak³adany zwrot roczny, dop³aty miesiêczne, stopa dywidendy jak dziœ).
+' ---------------------------------------------------------------------------
+Private Sub BuildCalendarAndGoal(ByVal ws As Worksheet, ByVal keepGoal As Variant)
+    Dim wsD As Worksheet
+    Dim co As ChartObject
+    Dim s As Series
+    Dim i As Long, g As Long
+    Dim bar As String
+    Dim pmtF As String, rateF As String, valF As String
+
+    Set wsD = ThisWorkbook.Worksheets(DATA_SHEET)
+    ws.Columns("O").ColumnWidth = 36
+    ws.Columns("P").ColumnWidth = 16
+    ws.Columns("Q").ColumnWidth = 16
+    ws.Columns("R:U").ColumnWidth = 9
+
+    ' Pomocnicze sumy miesiêczne (Dane, kolumny CK:CM).
+    wsD.Range("CK1:CM1").Value = Array("Miesi¹c", "Etykieta", "Kwota netto")
+    For i = 2 To 13
+        SetF2 wsD.Cells(i, "CK"), "=EDATE(DATE(YEAR(TODAY()),MONTH(TODAY()),1)," & (i - 2) & ")"
+        SetF2 wsD.Cells(i, "CL"), "=RIGHT(""0""&MONTH(CK" & i & "),2)&"".""&RIGHT(YEAR(CK" & i & "),2)"
+        SetF2 wsD.Cells(i, "CM"), "=IFERROR(SUMIFS(" & CAL_TABLE & "[Kwota netto (PLN)]," & CAL_TABLE & "[Data],"">=""&CK" & i & "," & _
+              CAL_TABLE & "[Data],""<""&EDATE(CK" & i & ",1)),0)"
+    Next i
+    SetF2 wsD.Range("CM14"), "=SUM(CM2:CM13)"
+
+    With ws
+        .Cells(CAL_ROW, "O").Value = "Kalendarz: nastêpne 12 miesiêcy (szacunek, netto)"
+        .Cells(CAL_ROW, "O").Font.Size = 12
+        .Cells(CAL_ROW, "O").Font.Bold = True
+        .Cells(CAL_ROW + 1, "O").Value = "Razem w 12 mies.:"
+        .Cells(CAL_ROW + 1, "O").Font.Color = C_MUTED
+        SetF2 .Cells(CAL_ROW + 1, "P"), "=" & DATA_SHEET & "!$CM$14"
+        .Cells(CAL_ROW + 1, "P").NumberFormat = "#,##0.00 ""z³"""
+        .Cells(CAL_ROW + 1, "P").Font.Bold = True
+        .Cells(CAL_ROW + 1, "P").Font.Color = C_OK
+    End With
+    Set co = ws.ChartObjects.Add(ws.Range("O" & (CAL_ROW + 2)).Left, ws.Range("O" & (CAL_ROW + 2)).Top, _
+                                 ws.Range("O1:U1").Width, ws.Range("O" & (CAL_ROW + 2) & ":O" & (CAL_ROW + 14)).Height)
+    co.Name = "WykresKalendarza"
+    With co.Chart
+        .ChartType = xlColumnClustered
+        Do While .SeriesCollection.Count > 0
+            .SeriesCollection(1).Delete
+        Loop
+        Set s = .SeriesCollection.NewSeries
+        s.Name = "Dywidendy netto"
+        s.XValues = wsD.Range("CL2:CL13")
+        s.Values = wsD.Range("CM2:CM13")
+        s.Format.Fill.ForeColor.RGB = C_OK
+        .PlotVisibleOnly = False
+        .HasLegend = False
+        .ChartGroups(1).GapWidth = 40
+        StyleChartDark co.Chart, "Ile wp³ynie w kolejnych miesi¹cach (z³)"
+        On Error Resume Next
+        .Axes(xlValue).TickLabels.NumberFormatLocal = "0"
+        s.HasDataLabels = True
+        s.DataLabels.NumberFormatLocal = "0;;"
+        s.DataLabels.Font.Color = C_FG
+        s.DataLabels.Font.Size = 8
+        On Error GoTo 0
+    End With
+
+    ' Najbli¿sze wyp³aty.
+    With ws
+        .Cells(CAL_ROW + 16, "O").Value = "Najbli¿sze wyp³aty"
+        .Cells(CAL_ROW + 16, "O").Font.Bold = True
+        .Range(.Cells(CAL_ROW + 17, "O"), .Cells(CAL_ROW + 17, "Q")).Value = Array("Spó³ka", "Data (szacunek)", "Kwota netto")
+        StyleTableHeader .Range(.Cells(CAL_ROW + 17, "O"), .Cells(CAL_ROW + 17, "Q"))
+        SetF2 .Cells(CAL_ROW + 18, "O"), "=IFERROR(TAKE(SORTBY(HSTACK(" & CAL_TABLE & "[Spó³ka]," & CAL_TABLE & "[Data]," & CAL_TABLE & "[Kwota netto (PLN)])," & _
+              CAL_TABLE & "[Data],1),8),""Brak prognozowanych wyp³at - pojawi¹ siê po aktualizacji kursów."")"
+        StyleTableBody .Range(.Cells(CAL_ROW + 18, "O"), .Cells(CAL_ROW + 25, "Q"))
+        .Range(.Cells(CAL_ROW + 18, "P"), .Cells(CAL_ROW + 25, "P")).NumberFormat = "dd.mm.yyyy"
+        .Range(.Cells(CAL_ROW + 18, "Q"), .Cells(CAL_ROW + 25, "Q")).NumberFormat = "#,##0.00 ""z³"""
+        .Range(.Cells(CAL_ROW + 18, "P"), .Cells(CAL_ROW + 25, "Q")).HorizontalAlignment = xlRight
+        .Range(.Cells(CAL_ROW + 18, "Q"), .Cells(CAL_ROW + 25, "Q")).Font.Color = C_OK
+    End With
+
+    ' Cel.
+    g = GOAL_ROW
+    pmtF = "IF(ISNUMBER($P$" & (g + 3) & "),$P$" & (g + 3) & ",$Q$" & (g + 3) & ")"
+    rateF = "IF(ISNUMBER($P$" & (g + 4) & "),$P$" & (g + 4) & ",0.07)/12"
+    valF = DATA_SHEET & "!$AB$2"
+    bar = "REPT(UNICHAR(9608),ROUND(MIN(1,MAX(0,#P#))*20,0))&REPT(UNICHAR(9617),20-ROUND(MIN(1,MAX(0,#P#))*20,0))"
+    With ws
+        .Cells(g, "O").Value = "Cel"
+        .Cells(g, "O").Font.Size = 12
+        .Cells(g, "O").Font.Bold = True
+        .Range(.Cells(g + 1, "O"), .Cells(g + 4, "O")).Value = Application.WorksheetFunction.Transpose(Array( _
+            "Cel: dywidendy miesiêcznie (netto, z³)", "Cel: wartoœæ portfela (z³)", "Dop³acasz miesiêcznie (z³)", "Zak³adany zwrot roczny"))
+        With .Range(.Cells(g + 1, "P"), .Cells(g + 4, "P"))
+            .Interior.Color = C_INPUT
+            .Borders.Color = C_BORDER
+            .HorizontalAlignment = xlRight
+        End With
+        .Range(.Cells(g + 1, "P"), .Cells(g + 3, "P")).NumberFormat = "#,##0 ""z³"""
+        .Cells(g + 4, "P").NumberFormat = "0.0%"
+        If IsArray(keepGoal) Then
+            .Range(.Cells(g + 1, "P"), .Cells(g + 4, "P")).Value = keepGoal
+        Else
+            .Cells(g + 1, "P").Value = 500
+            .Cells(g + 2, "P").Value = 50000
+            .Cells(g + 4, "P").Value = 0.07
+        End If
+        ' Dop³ata domyœlna: œrednia z 12 mies. (wp³aty netto z historii portfela).
+        SetF2 .Cells(g + 3, "Q"), "=IFERROR(ROUND((INDEX(" & HISTORY_TABLE & "[Wp³aty netto],ROWS(" & HISTORY_TABLE & "[Wp³aty netto]))-" & _
+              "XLOOKUP(EDATE(TODAY(),-12)," & HISTORY_TABLE & "[Data]," & HISTORY_TABLE & "[Wp³aty netto],0,-1))/12,0),0)"
+        .Cells(g + 3, "Q").NumberFormat = """puste = œrednio ""#,##0"" z³"""
+        .Cells(g + 3, "Q").Font.Color = C_MUTED
+        .Cells(g + 3, "Q").Font.Size = 8.5
+
+        ' Dywidendy.
+        .Cells(g + 6, "O").Value = "Dywidendy miesiêcznie dziœ (prognoza 12 mies. / 12)"
+        SetF2 .Cells(g + 6, "P"), "=" & DATA_SHEET & "!$AB$28/12"
+        .Cells(g + 6, "P").NumberFormat = "#,##0.00 ""z³"""
+        .Cells(g + 7, "O").Value = "Postêp"
+        SetF2 .Cells(g + 7, "P"), "=IFERROR(P" & (g + 6) & "/P" & (g + 1) & ",0)"
+        .Cells(g + 7, "P").NumberFormat = "0%"
+        SetF2 .Cells(g + 8, "O"), "=" & Replace(bar, "#P#", "P" & (g + 7))
+        .Cells(g + 9, "O").Value = "Cel dywidend osi¹gniesz ok."
+        SetF2 .Cells(g + 9, "P"), "=IFERROR(LET(stopa," & DATA_SHEET & "!$AB$28/" & valF & ",potrzeba,$P$" & (g + 1) & "*12/stopa," & _
+              "IF(potrzeba<=" & valF & ",""ju¿ osi¹gniêty"",LET(mies,ROUNDUP(NPER(" & rateF & ",-" & pmtF & ",-" & valF & ",potrzeba),0)," & _
+              "IF(mies>600,""ponad 50 lat"",EDATE(TODAY(),mies))))),""-"")"
+        .Cells(g + 9, "P").NumberFormat = "mm.yyyy"
+        .Cells(g + 10, "O").Value = "(potrzebna wartoœæ portfela przy dzisiejszej stopie dywidendy)"
+        SetF2 .Cells(g + 10, "P"), "=IFERROR($P$" & (g + 1) & "*12/(" & DATA_SHEET & "!$AB$28/" & valF & "),""-"")"
+        .Cells(g + 10, "P").NumberFormat = "#,##0 ""z³"""
+        .Range(.Cells(g + 10, "O"), .Cells(g + 10, "P")).Font.Color = C_MUTED
+        .Range(.Cells(g + 10, "O"), .Cells(g + 10, "P")).Font.Size = 8.5
+
+        ' Wartoœæ portfela.
+        .Cells(g + 12, "O").Value = "Wartoœæ portfela dziœ"
+        SetF2 .Cells(g + 12, "P"), "=" & valF
+        .Cells(g + 12, "P").NumberFormat = "#,##0 ""z³"""
+        .Cells(g + 13, "O").Value = "Postêp"
+        SetF2 .Cells(g + 13, "P"), "=IFERROR(P" & (g + 12) & "/P" & (g + 2) & ",0)"
+        .Cells(g + 13, "P").NumberFormat = "0%"
+        SetF2 .Cells(g + 14, "O"), "=" & Replace(bar, "#P#", "P" & (g + 13))
+        .Cells(g + 15, "O").Value = "Cel wartoœci osi¹gniesz ok."
+        SetF2 .Cells(g + 15, "P"), "=IFERROR(IF(" & valF & ">=$P$" & (g + 2) & ",""ju¿ osi¹gniêty"",LET(mies,ROUNDUP(NPER(" & rateF & ",-" & pmtF & _
+              ",-" & valF & ",$P$" & (g + 2) & "),0),IF(mies>600,""ponad 50 lat"",EDATE(TODAY(),mies)))),""-"")"
+        .Cells(g + 15, "P").NumberFormat = "mm.yyyy"
+
+        .Range(.Cells(g + 6, "P"), .Cells(g + 15, "P")).HorizontalAlignment = xlRight
+        .Range(.Cells(g + 9, "P"), .Cells(g + 9, "P")).Font.Bold = True
+        .Range(.Cells(g + 15, "P"), .Cells(g + 15, "P")).Font.Bold = True
+        .Range(.Cells(g + 9, "P"), .Cells(g + 9, "P")).Font.Color = C_OK
+        .Range(.Cells(g + 15, "P"), .Cells(g + 15, "P")).Font.Color = C_OK
+        .Cells(g + 8, "O").Font.Color = C_OK
+        .Cells(g + 14, "O").Font.Color = C_ACCENT
+        .Range(.Cells(g + 1, "O"), .Cells(g + 15, "Q")).Interior.Color = C_PANEL
+        .Range(.Cells(g + 1, "P"), .Cells(g + 4, "P")).Interior.Color = C_INPUT
+        With .Range(.Cells(g + 17, "O"), .Cells(g + 19, "Q"))
+            .Merge
+            .WrapText = True
+            .VerticalAlignment = xlTop
+            .Font.Size = 8.5
+            .Font.Color = C_MUTED
+        End With
+        .Cells(g + 17, "O").Value = "Szacunek: portfel roœnie o zak³adany zwrot roczny (z reinwestycj¹ dywidend) plus dop³aty co miesi¹c; " & _
+            "cel dywidend zak³ada, ¿e stopa dywidendy portfela zostanie jak dziœ. To nie jest prognoza rynku, tylko rachunek ""co jeœli""."
+    End With
+End Sub

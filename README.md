@@ -109,6 +109,15 @@ liczy się ze wszystkich zapisanych operacji: na koniec każdego miesiąca jedno
 i do tabeli `WycenaMiesieczna` w arkuszu Historia operacji. Bez wybierania plików makro przelicza z zapisanych operacji.
 Pliki są czytane tylko lokalnie.
 
+## Kalendarz dywidend i cel (arkusz Dywidendy, kolumny O:Q)
+
+- **Kalendarz na 12 miesięcy:** wypłaty z ostatnich 12 miesięcy (data ustalenia prawa) przesunięte o rok, przy obecnej
+  liczbie jednostek, netto w PLN (tabela `KalendarzDywidend` w arkuszu Dane, odświeżana razem z dywidendami przy
+  aktualizacji kursów). Wykres miesięczny, suma 12 miesięcy i lista 8 najbliższych wypłat.
+- **Cel:** dywidendy miesięcznie i wartość portfela. Wpisujesz cele, dopłatę miesięczną (puste = średnia z ostatnich
+  12 miesięcy z historii) i zakładany zwrot roczny (domyślnie 7%). Pokazuje postęp (pasek) i szacowany miesiąc
+  osiągnięcia celu (funkcja NPER); dla dywidend przy dzisiejszej stopie dywidendy portfela.
+
 ## Sprawdź spółkę (akcje i ETF-y)
 
 Arkusz **Sprawdź spółkę** (moduł `PortfelSpolka`, przycisk SPRAWDŹ SPÓŁKĘ na Dashboardzie): symbol Yahoo w `C4`

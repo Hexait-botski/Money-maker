@@ -137,19 +137,19 @@ End Sub
 Private Sub ResetDataArea(ByVal wsD As Worksheet)
     Dim tblNames As Variant
     Dim anchors As Variant
-    Dim saved(0 To 3) As Variant
+    Dim saved(0 To 4) As Variant
     Dim keep(1 To 3) As Variant
     Dim lo As ListObject
     Dim i As Long
     Dim nR As Long
     Dim nC As Long
 
-    tblNames = Array(DIV_HISTORY_TABLE, DIV_FORECAST_TABLE, REALIZED_TABLE, BENCH_TABLE)
-    anchors = Array("BA1", "BI1", "BS1", BENCH_ANCHOR)
+    tblNames = Array(DIV_HISTORY_TABLE, DIV_FORECAST_TABLE, REALIZED_TABLE, BENCH_TABLE, CAL_TABLE)
+    anchors = Array("BA1", "BI1", "BS1", BENCH_ANCHOR, CAL_ANCHOR)
     For i = 1 To 3
         keep(i) = wsD.Cells(29 + i, "AB").Value
     Next i
-    For i = 0 To 3
+    For i = 0 To 4
         Set lo = FindTable(CStr(tblNames(i)))
         If Not lo Is Nothing Then
             If lo.Parent.Name = wsD.Name Then
@@ -164,7 +164,7 @@ Private Sub ResetDataArea(ByVal wsD As Worksheet)
     For i = 1 To 3
         If Not IsEmpty(keep(i)) And Not IsError(keep(i)) Then wsD.Cells(29 + i, "AB").Value = keep(i)
     Next i
-    For i = 0 To 3
+    For i = 0 To 4
         If IsArray(saved(i)) Then
             nR = UBound(saved(i), 1)
             nC = UBound(saved(i), 2)
