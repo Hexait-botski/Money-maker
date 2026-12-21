@@ -3,6 +3,7 @@ import { loadAll, type ImportRecord } from './data/repo';
 import { computePortfolio, requiredSymbols, type Instrument, type Operation, type PortfolioResult } from './portfolio/engine';
 import { loadMarket } from './portfolio/prices';
 import { computeDividends, type DividendResult } from './portfolio/dividends';
+import { BENCHMARKS } from './portfolio/benchmarks';
 import type { MarketData } from './portfolio/engine';
 
 export interface PortfolioState {
@@ -51,7 +52,7 @@ export function usePortfolio(enabled: boolean): PortfolioState {
       setPricing(true);
       const { symbols, from } = requiredSymbols(data.ops, data.instruments);
       const currencies = [...new Set(data.ops.map((o) => o.currency))];
-      const market = await loadMarket(symbols, from ?? new Date().toISOString().slice(0, 10), currencies);
+      const market = await loadMarket([...symbols, ...BENCHMARKS.map((b) => b.symbol.toUpperCase())], from ?? new Date().toISOString().slice(0, 10), currencies);
       const res = computePortfolio(data.ops, data.instruments, market);
       setResult(res);
       setMarket(market);
