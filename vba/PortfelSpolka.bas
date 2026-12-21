@@ -150,7 +150,7 @@ Public Sub CheckStock(Optional ByVal showMessage As Boolean = False)
 
     On Error GoTo Failed
     Set ws = ThisWorkbook.Worksheets(STOCK_SHEET)
-    sym = UCase$(Trim$(CStr(ws.Range(SYM_CELL).Value)))
+    sym = ResolveSymbol(CStr(ws.Range(SYM_CELL).Value))
     If Len(sym) = 0 Then
         If showMessage Then MsgBox "Wpisz symbol w komórce C4.", vbInformation, "SprawdŸ spó³kê"
         Exit Sub
@@ -230,7 +230,7 @@ Public Sub CheckStock(Optional ByVal showMessage As Boolean = False)
         .Range(.Cells(R_LT + 2, "C"), .Cells(R_LT + 5, "F")).HorizontalAlignment = xlRight
         AddSign .Range(.Cells(R_LT + 2, "C"), .Cells(R_LT + 5, "F"))
 
-        .Cells(R_LT + 6, "B").Value = "Najwiêkszy spadek (10 lat, zamkniêcia miesiêczne)"
+        .Cells(R_LT + 6, "B").Value = "Najwiêkszy spadek (10 lat)"
         .Cells(R_LT + 6, "C").Value = m("mdd")
         .Cells(R_LT + 6, "C").NumberFormat = "0.0%"
         .Cells(R_LT + 6, "C").Font.Color = C_BAD
@@ -314,6 +314,27 @@ Failed:
     Application.ScreenUpdating = True
     If showMessage Then MsgBox "Sprawdzanie przerwane: " & Err.Description, vbExclamation, "SprawdŸ spó³kê"
 End Sub
+
+'' Symbol Yahoo: gdy wpisano sam ticker z portfela (np. "PZU" zamiast "PZU.WA"),
+' bierze symbol z arkusza Notowania (kolumna B "GPW:PZU" -> kolumna S "PZU.WA").
+Private Function ResolveSymbol(ByVal raw As String) As String
+    Dim wsQ As Worksheet
+    Dim r As Long, lastRow As Long
+    Dim b As String
+    ResolveSymbol = UCase$(Trim$(raw))
+    If Len(ResolveSymbol) = 0 Then Exit Function
+    Set wsQ = ThisWorkbook.Worksheets("Notowania")
+    If FindQuoteByYahooSymbol(wsQ, ResolveSymbol) > 0 Then Exit Function
+    lastRow = wsQ.Cells(wsQ.Rows.Count, "S").End(xlUp).Row
+    For r = FIRST_QUOTE_ROW To lastRow
+        b = UCase$(Trim$(CStr(wsQ.Cells(r, "B").Value)))
+        If InStr(b, ":") > 0 Then b = Mid$(b, InStr(b, ":") + 1)
+        If b = ResolveSymbol And Len(Trim$(CStr(wsQ.Cells(r, "S").Value))) > 0 Then
+            ResolveSymbol = UCase$(Trim$(CStr(wsQ.Cells(r, "S").Value)))
+            Exit Function
+        End If
+    Next r
+End Function
 
 Private Function MetricOr(ByVal m As Object, ByVal key As String, ByVal fallback As Variant) As Variant
     If m.Exists(key) Then MetricOr = m(key) Else MetricOr = fallback
@@ -694,10 +715,11 @@ Public Sub RefreshWatchlist(Optional ByVal showMessage As Boolean = False)
     For r = W_FIRST To W_LAST
         ws.Range(ws.Cells(r, "K"), ws.Cells(r, "Q")).ClearContents
         ws.Range(ws.Cells(r, "K"), ws.Cells(r, "Q")).Font.Color = C_FG
-        sym = UCase$(Trim$(CStr(ws.Cells(r, "J").Value)))
+        sym = ResolveSymbol(CStr(ws.Cells(r, "J").Value))
         If Len(sym) = 0 Then GoTo NextRow
         n = n + 1
         ws.Cells(r, "J").Value = sym
+        ws.Range(ws.Cells(r, "L"), ws.Cells(r, "M")).NumberFormat = "@"
         Application.StatusBar = "Lista obserwowanych: " & sym & "..."
         FetchMonthly sym, cd
         If Not cd.ok Then
@@ -765,6 +787,9 @@ Private Sub SetupWatchlist(ByVal ws As Worksheet, ByVal keep As Variant)
             .NumberFormat = "@"
         End With
         .Range(.Cells(W_FIRST, "L"), .Cells(W_LAST, "Q")).HorizontalAlignment = xlRight
+        .Range(.Cells(W_FIRST, "J"), .Cells(W_LAST, "K")).HorizontalAlignment = xlLeft
+        ' Wynik "5/6" jako tekst - inaczej Excel zamienia go na datê.
+        .Range(.Cells(W_FIRST, "L"), .Cells(W_LAST, "M")).NumberFormat = "@"
         .Range(.Cells(W_FIRST, "N"), .Cells(W_LAST, "N")).NumberFormat = "0.00%"
         .Range(.Cells(W_FIRST, "O"), .Cells(W_LAST, "P")).NumberFormat = "+0.0%;-0.0%;0.0%"
         .Range(.Cells(W_FIRST, "Q"), .Cells(W_LAST, "Q")).NumberFormat = "0%"
