@@ -6,7 +6,9 @@ Do repozytorium nie trafiają żadne Twoje dane ani hasła – klucze wpisujesz 
 ## 1. Supabase – baza i logowanie
 
 1. Wejdź na <https://supabase.com>, załóż konto (np. przez GitHub) i kliknij **New project**.
-   - Nazwa: `money-money`, region: **Central EU (Frankfurt)**, hasło do bazy: wygeneruj i zapisz w menedżerze haseł.
+   - Nazwa: `money-money`, region: **Europe** (albo Frankfurt), hasło do bazy: **Generate a password** i zapisz.
+   - **Data access**: zaznacz wszystkie trzy opcje (Enable Data API, Grant API access to new tables automatically,
+     Enable RLS on new tables automatically).
 2. Gdy projekt się utworzy: menu po lewej **SQL Editor → New query**. Otwórz plik
    [`app/supabase/schema.sql`](supabase/schema.sql) z repozytorium, skopiuj całość, wklej i kliknij **Run**.
    Powinno pojawić się „Success. No rows returned”.

@@ -62,3 +62,9 @@ create policy "own imports" on public.imports
 drop policy if exists "own operations" on public.operations;
 create policy "own operations" on public.operations
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Dostęp do tabel przez API dla zalogowanych (reguły RLS powyżej i tak ograniczają do własnych wierszy).
+-- Potrzebne, gdy w projekcie nie zaznaczono "Grant API access to new tables automatically".
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.instruments, public.imports, public.operations to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
