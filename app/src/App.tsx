@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
 import { usePortfolio } from './usePortfolio';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
-import ImportPage from './pages/ImportPage';
-import Instruments from './pages/Instruments';
+// Import (z biblioteką do plików Excel) i Instrumenty ładują się dopiero po wejściu na ekran.
+const ImportPage = lazy(() => import('./pages/ImportPage'));
+const Instruments = lazy(() => import('./pages/Instruments'));
 
 type Tab = 'dashboard' | 'import' | 'instruments';
 const TABS: { id: Tab; label: string }[] = [
@@ -91,8 +92,10 @@ export default function App() {
       <main className="main">
         {portfolio.error && <div className="notice bad" style={{ marginBottom: 12 }}>Błąd: {portfolio.error}</div>}
         {tab === 'dashboard' && <Dashboard p={portfolio} onImport={() => go('import')} />}
-        {tab === 'import' && <ImportPage p={portfolio} />}
-        {tab === 'instruments' && <Instruments p={portfolio} />}
+        <Suspense fallback={<div className="empty muted">Wczytywanie…</div>}>
+          {tab === 'import' && <ImportPage p={portfolio} />}
+          {tab === 'instruments' && <Instruments p={portfolio} />}
+        </Suspense>
       </main>
       <nav className="bottom-nav">
         {TABS.map((t) => (
