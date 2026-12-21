@@ -20,6 +20,7 @@ export interface ChartResult {
   meta: ChartMeta;
   timestamp?: number[];
   indicators?: { quote?: { close?: (number | null)[] }[] };
+  events?: { dividends?: Record<string, { amount: number; date: number }> };
 }
 
 /** Pensy (GBp) -> funty. */

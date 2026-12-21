@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { loadAll, type ImportRecord } from './data/repo';
 import { computePortfolio, requiredSymbols, type Instrument, type Operation, type PortfolioResult } from './portfolio/engine';
 import { loadMarket } from './portfolio/prices';
+import { computeDividends, type DividendResult } from './portfolio/dividends';
+import type { MarketData } from './portfolio/engine';
 
 export interface PortfolioState {
   loading: boolean;
@@ -11,6 +13,8 @@ export interface PortfolioState {
   instruments: Instrument[];
   imports: ImportRecord[];
   result: PortfolioResult | null;
+  dividends: DividendResult | null;
+  market: MarketData | null;
   pricesLoadedAt: Date | null;
   reload: () => Promise<void>;
 }
@@ -24,6 +28,8 @@ export function usePortfolio(enabled: boolean): PortfolioState {
   const [instruments, setInstruments] = useState<Instrument[]>([]);
   const [imports, setImports] = useState<ImportRecord[]>([]);
   const [result, setResult] = useState<PortfolioResult | null>(null);
+  const [dividends, setDividends] = useState<DividendResult | null>(null);
+  const [market, setMarket] = useState<MarketData | null>(null);
   const [pricesLoadedAt, setPricesLoadedAt] = useState<Date | null>(null);
 
   const reload = useCallback(async () => {
@@ -46,7 +52,10 @@ export function usePortfolio(enabled: boolean): PortfolioState {
       const { symbols, from } = requiredSymbols(data.ops, data.instruments);
       const currencies = [...new Set(data.ops.map((o) => o.currency))];
       const market = await loadMarket(symbols, from ?? new Date().toISOString().slice(0, 10), currencies);
-      setResult(computePortfolio(data.ops, data.instruments, market));
+      const res = computePortfolio(data.ops, data.instruments, market);
+      setResult(res);
+      setMarket(market);
+      setDividends(computeDividends(data.ops, data.instruments, market, res));
       setPricesLoadedAt(new Date());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -60,5 +69,5 @@ export function usePortfolio(enabled: boolean): PortfolioState {
     if (enabled) void reload();
   }, [enabled, reload]);
 
-  return { loading, pricing, error, ops, instruments, imports, result, pricesLoadedAt, reload };
+  return { loading, pricing, error, ops, instruments, imports, result, dividends, market, pricesLoadedAt, reload };
 }

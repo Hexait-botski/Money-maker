@@ -22,12 +22,17 @@ export interface Operation {
   currency: string;
   deposit: number;
   pricePln: number | null;
+  /** Podatek u źródła z eksportu (T212), w walucie withholdingCurrency. */
+  withholding?: number;
+  withholdingCurrency?: string | null;
 }
 
 /** Notowania dzienne: [data YYYY-MM-DD, zamknięcie] rosnąco; waluta już bez pensów (GBp -> GBP). */
 export interface PriceSeries {
   currency: string;
   points: [string, number][];
+  /** Dywidendy na akcję wg daty ustalenia prawa (w walucie serii). */
+  dividends?: [string, number][];
 }
 
 export interface Quote {

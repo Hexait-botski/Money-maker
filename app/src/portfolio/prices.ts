@@ -12,11 +12,11 @@ async function getJson<T>(url: string): Promise<T | null> {
 }
 
 export async function fetchHistory(symbol: string, from: string): Promise<PriceSeries | null> {
-  const r = await getJson<{ currency?: string; points?: [string, number][] }>(
+  const r = await getJson<{ currency?: string; points?: [string, number][]; dividends?: [string, number][] }>(
     `/api/history?symbol=${encodeURIComponent(symbol)}&from=${from}`,
   );
   if (!r?.points?.length) return null;
-  return { currency: r.currency ?? 'PLN', points: r.points };
+  return { currency: r.currency ?? 'PLN', points: r.points, dividends: r.dividends ?? [] };
 }
 
 export async function fetchQuotes(symbols: string[]): Promise<Map<string, Quote>> {

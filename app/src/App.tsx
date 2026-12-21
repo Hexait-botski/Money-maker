@@ -7,10 +7,12 @@ import Dashboard from './pages/Dashboard';
 // Import (z biblioteką do plików Excel) i Instrumenty ładują się dopiero po wejściu na ekran.
 const ImportPage = lazy(() => import('./pages/ImportPage'));
 const Instruments = lazy(() => import('./pages/Instruments'));
+const Dividends = lazy(() => import('./pages/Dividends'));
 
-type Tab = 'dashboard' | 'import' | 'instruments';
+type Tab = 'dashboard' | 'dividends' | 'import' | 'instruments';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
+  { id: 'dividends', label: 'Dywidendy' },
   { id: 'import', label: 'Import' },
   { id: 'instruments', label: 'Instrumenty' },
 ];
@@ -93,6 +95,7 @@ export default function App() {
         {portfolio.error && <div className="notice bad" style={{ marginBottom: 12 }}>Błąd: {portfolio.error}</div>}
         {tab === 'dashboard' && <Dashboard p={portfolio} onImport={() => go('import')} />}
         <Suspense fallback={<div className="empty muted">Wczytywanie…</div>}>
+          {tab === 'dividends' && <Dividends p={portfolio} />}
           {tab === 'import' && <ImportPage p={portfolio} />}
           {tab === 'instruments' && <Instruments p={portfolio} />}
         </Suspense>

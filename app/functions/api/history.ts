@@ -1,5 +1,6 @@
 // GET /api/history?symbol=KO&from=2024-02-01
-// -> { symbol, currency, points: [["2024-02-01", 58.2], ...] }  (dzienne zamknięcia, waluta bez pensów)
+// -> { symbol, currency, points: [["2024-02-01", 58.2], ...], dividends: [["2024-03-14", 0.485], ...] }
+//    (dzienne zamknięcia i dywidendy na akcję wg daty ustalenia prawa, waluta bez pensów)
 import { cached, fetchChart, json, normalize, SYMBOL_RE } from './_yahoo';
 
 export async function handleHistory(request: Request, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
@@ -11,7 +12,7 @@ export async function handleHistory(request: Request, ctx: { waitUntil(p: Promis
   return cached(request, ctx, 6 * 3600, async () => {
     const p1 = Math.floor(Date.parse(from + 'T00:00:00Z') / 1000) - 10 * 86400;
     const p2 = Math.floor(Date.now() / 1000) + 86400;
-    const r = await fetchChart(symbol, `period1=${p1}&period2=${p2}&interval=1d`);
+    const r = await fetchChart(symbol, `period1=${p1}&period2=${p2}&interval=1d&events=div`);
     if (!r) return json({ symbol, error: 'brak danych z Yahoo' }, 300);
     const { currency, factor } = normalize(r.meta.currency);
     const off = r.meta.gmtoffset ?? 0;
@@ -25,7 +26,11 @@ export async function handleHistory(request: Request, ctx: { waitUntil(p: Promis
       if (points.length && points[points.length - 1][0] === day) points[points.length - 1][1] = c * factor;
       else points.push([day, c * factor]);
     }
-    return json({ symbol, currency, points }, 6 * 3600);
+    const dividends: [string, number][] = Object.values(r.events?.dividends ?? {})
+      .filter((d) => d.amount > 0)
+      .map((d) => [new Date((d.date + off) * 1000).toISOString().slice(0, 10), d.amount * factor] as [string, number])
+      .sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    return json({ symbol, currency, points, dividends }, 6 * 3600);
   });
 }
 

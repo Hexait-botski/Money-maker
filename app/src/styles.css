@@ -101,11 +101,16 @@ table.data tr:hover td { background: var(--panel-2); }
 .dropzone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 28px; text-align: center; cursor: pointer; }
 .dropzone.over { border-color: var(--accent); background: var(--panel-2); }
 .empty { text-align: center; padding: 48px 16px; }
+.goal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 14px; }
+.goal-row { font-size: 18px; margin: 4px 0 0; }
+.goal-inputs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 10px; align-items: end; margin: 8px 0 10px; }
+.goal-inputs label { display: flex; flex-direction: column; gap: 4px; }
 .chart-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .chart-head h2 { margin: 0; flex: 1 1 auto; }
 .pl-row { display: grid; grid-template-columns: minmax(90px, 220px) 1fr 110px; gap: 10px; align-items: center; }
 
 @media (max-width: 980px) {
+  .goal-inputs { grid-template-columns: 1fr 1fr; }
   .grid-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .row-2 { grid-template-columns: minmax(0, 1fr); }
 }
@@ -125,5 +130,7 @@ table.data tr:hover td { background: var(--panel-2); }
   .cards { display: flex; flex-direction: column; gap: 8px; }
   .desktop-only { display: none; }
   .chart-head h2 { flex-basis: 100%; }
+  .goal-grid { grid-template-columns: 1fr; gap: 16px; }
+  .goal-inputs { grid-template-columns: 1fr 1fr; }
   .pl-row { grid-template-columns: minmax(70px, 36%) 1fr 92px; gap: 8px; font-size: 13px; }
 }

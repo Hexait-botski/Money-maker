@@ -56,6 +56,8 @@ const toOp = (r: OpRow): Operation => ({
   currency: r.currency,
   deposit: Number(r.deposit),
   pricePln: r.price_pln == null ? null : Number(r.price_pln),
+  withholding: Number(r.withholding ?? 0),
+  withholdingCurrency: r.withholding_currency,
 });
 
 const toInst = (r: InstRow): Instrument => ({
