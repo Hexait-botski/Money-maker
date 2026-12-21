@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import type { InstrumentKind, ParseResult } from '../import/types';
 import type { Instrument, Operation } from '../portfolio/engine';
+import { MANUAL_PREFIX, type ManualOperation } from '../portfolio/manual';
 
 interface OpRow {
   op_key: string;
@@ -60,6 +61,7 @@ const toOp = (r: OpRow): Operation => ({
   pricePln: r.price_pln == null ? null : Number(r.price_pln),
   withholding: Number(r.withholding ?? 0),
   withholdingCurrency: r.withholding_currency,
+  note: r.note,
 });
 
 const toInst = (r: InstRow): Instrument => ({
@@ -164,5 +166,47 @@ export async function updateInstrument(key: string, patch: Partial<Pick<Instrume
   if (patch.sector !== undefined) row.sector = patch.sector?.trim() || null;
   if (patch.country !== undefined) row.country = patch.country?.trim() || null;
   const { error } = await db().from('instruments').update(row).eq('key', key);
+  if (error) throw error;
+}
+
+/** Ręcznie dodana operacja; z nowym instrumentem, jeśli go jeszcze nie było. */
+export async function addManualOperation(op: ManualOperation, newInstrument?: Instrument): Promise<void> {
+  const s = db();
+  if (newInstrument) {
+    const row: InstRow = {
+      key: newInstrument.key,
+      name: newInstrument.name,
+      yahoo_symbol: newInstrument.yahooSymbol.trim().toUpperCase(),
+      currency: newInstrument.currency,
+      kind: newInstrument.kind,
+    };
+    const { error } = await s.from('instruments').upsert(row, { onConflict: 'user_id,key', ignoreDuplicates: true });
+    if (error) throw error;
+  }
+  const row: OpRow = {
+    op_key: op.opKey,
+    broker: op.broker,
+    account: op.account,
+    date: op.date,
+    type: op.type,
+    instrument_key: op.instrumentKey,
+    units: op.units,
+    amount: op.amount,
+    currency: op.currency,
+    deposit: op.deposit,
+    withholding: 0,
+    withholding_currency: null,
+    price_pln: op.pricePln,
+    note: op.note || null,
+    import_id: null,
+  };
+  const { error } = await s.from('operations').insert(row);
+  if (error) throw error;
+}
+
+/** Usuwa operację dodaną ręcznie (importowanych nie rusza). */
+export async function deleteManualOperation(opKey: string): Promise<void> {
+  if (!opKey.startsWith(MANUAL_PREFIX)) throw new Error('Można usuwać tylko operacje dodane ręcznie.');
+  const { error } = await db().from('operations').delete().eq('op_key', opKey);
   if (error) throw error;
 }

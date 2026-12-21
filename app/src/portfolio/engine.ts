@@ -28,6 +28,7 @@ export interface Operation {
   /** Podatek u źródła z eksportu (T212), w walucie withholdingCurrency. */
   withholding?: number;
   withholdingCurrency?: string | null;
+  note?: string | null;
 }
 
 /** Notowania dzienne: [data YYYY-MM-DD, zamknięcie] rosnąco; waluta już bez pensów (GBp -> GBP). */

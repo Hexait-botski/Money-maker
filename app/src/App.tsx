@@ -11,21 +11,28 @@ const Dividends = lazy(() => import('./pages/Dividends'));
 const Analysis = lazy(() => import('./pages/Analysis'));
 const StockCheck = lazy(() => import('./pages/StockCheck'));
 const Details = lazy(() => import('./pages/Details'));
+const ManualEntry = lazy(() => import('./pages/ManualEntry'));
 
-type Tab = 'dashboard' | 'details' | 'dividends' | 'analysis' | 'stock' | 'import' | 'instruments';
+type Tab = 'dashboard' | 'details' | 'dividends' | 'analysis' | 'stock' | 'import' | 'manual' | 'instruments';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'details', label: 'Szczegóły' },
   { id: 'dividends', label: 'Dywidendy' },
   { id: 'analysis', label: 'Analiza' },
   { id: 'stock', label: 'Spółka' },
+  { id: 'import', label: 'Dane' },
+];
+/** Zakładka "Dane": import, ręczne operacje i instrumenty. */
+const DATA_TABS: { id: Tab; label: string }[] = [
   { id: 'import', label: 'Import' },
+  { id: 'manual', label: 'Dodaj ręcznie' },
   { id: 'instruments', label: 'Instrumenty' },
 ];
+const isData = (t: Tab) => DATA_TABS.some((d) => d.id === t);
 
 function tabFromHash(): Tab {
   const h = window.location.hash.replace('#', '');
-  return (TABS.find((t) => t.id === h)?.id ?? 'dashboard') as Tab;
+  return ([...TABS, ...DATA_TABS].find((t) => t.id === h)?.id ?? 'dashboard') as Tab;
 }
 
 export default function App() {
@@ -84,7 +91,7 @@ export default function App() {
         </div>
         <nav className="nav">
           {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)}>
+            <button key={t.id} className={tab === t.id || (t.id === 'import' && isData(tab)) ? 'active' : ''} onClick={() => go(t.id)}>
               {t.label}
             </button>
           ))}
@@ -105,13 +112,23 @@ export default function App() {
           {tab === 'dividends' && <Dividends p={portfolio} />}
           {tab === 'analysis' && <Analysis p={portfolio} />}
           {tab === 'stock' && <StockCheck p={portfolio} />}
+          {isData(tab) && (
+            <div className="subnav">
+              {DATA_TABS.map((t) => (
+                <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
           {tab === 'import' && <ImportPage p={portfolio} />}
+          {tab === 'manual' && <ManualEntry p={portfolio} />}
           {tab === 'instruments' && <Instruments p={portfolio} />}
         </Suspense>
       </main>
       <nav className="bottom-nav">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)}>
+          <button key={t.id} className={tab === t.id || (t.id === 'import' && isData(tab)) ? 'active' : ''} onClick={() => go(t.id)}>
             {t.label}
           </button>
         ))}
