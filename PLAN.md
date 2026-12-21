@@ -1,19 +1,8 @@
 # Plan dalszych prac
 
-## 1. Arkusz „Obligacje” (najpierw)
+Obligacje: zrezygnowane (Dashboard i plik skupiają się na akcjach i ETF-ach); kod w historii gita (commit 5394560).
 
-Tylko detaliczne obligacje skarbowe (EDO, COI, TOS, ROR, DOR, ROS, ROD). Osobny arkusz;
-na Dashboardzie wyłącznie przycisk OBLIGACJE, bez liczb z obligacji.
-
-- Wpis: seria (np. EDO1136 → typ i data wykupu), data zakupu, liczba sztuk, rachunek
-  (zwykły / IKE / IKZE), oprocentowanie 1. roku, marża (dla indeksowanych).
-- Wyliczenia: wartość dziś (100 zł + odsetki, kapitalizacja jak w danym typie), odsetki
-  wypłacone (COI, ROR, DOR), bieżące oprocentowanie, wartość przy wcześniejszym wykupie
-  (po opłacie i podatku Belki; IKE/IKZE bez podatku), data wykupu.
-- Inflacja: mała tabela wpisywana ręcznie raz w roku (brak pewnego źródła automatycznego).
-- Podsumowanie na arkuszu: suma w obligacjach, odsetki, najbliższy wykup.
-
-## 2. Arkusz „Sprawdź spółkę” – analiza akcji i ETF-ów
+## Arkusz „Sprawdź spółkę” – analiza akcji i ETF-ów
 
 Symbol albo wybór z listy pozycji → jedna strona z najważniejszymi informacjami pod
 długi termin i dywidendy. Bez wskaźników wyceny (C/Z itp.).
