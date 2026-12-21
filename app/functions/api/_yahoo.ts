@@ -29,12 +29,16 @@ export function normalize(cur: string | undefined): { currency: string; factor: 
 }
 
 export async function fetchChart(symbol: string, query: string): Promise<ChartResult | null> {
-  const res = await fetch(`${ROOT}${encodeURIComponent(symbol)}?${query}`, {
-    headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
-  });
-  if (!res.ok) return null;
-  const body = (await res.json()) as { chart?: { result?: ChartResult[] } };
-  return body.chart?.result?.[0] ?? null;
+  try {
+    const res = await fetch(`${ROOT}${encodeURIComponent(symbol)}?${query}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { chart?: { result?: ChartResult[] } };
+    return body.chart?.result?.[0] ?? null;
+  } catch {
+    return null; // Yahoo niedostępne - symbol pomijany, aplikacja wycenia po ostatniej transakcji
+  }
 }
 
 export function json(data: unknown, maxAge: number): Response {

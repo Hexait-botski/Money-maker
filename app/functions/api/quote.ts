@@ -2,8 +2,8 @@
 // -> { quotes: { KO: { price, currency, previousClose, time, name, type } } }
 import { cached, fetchChart, json, normalize, SYMBOL_RE } from './_yahoo';
 
-export const onRequestGet: PagesFunction = async (context) => {
-  const url = new URL(context.request.url);
+export async function handleQuote(request: Request, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+  const url = new URL(request.url);
   const symbols = (url.searchParams.get('symbols') ?? '')
     .split(',')
     .map((s) => s.trim())
@@ -11,7 +11,7 @@ export const onRequestGet: PagesFunction = async (context) => {
     .slice(0, 60);
   if (!symbols.length) return json({ error: 'brak symboli' }, 60);
 
-  return cached(context.request, context, 300, async () => {
+  return cached(request, ctx, 300, async () => {
     const quotes: Record<string, unknown> = {};
     await Promise.all(
       symbols.map(async (s) => {
@@ -31,4 +31,6 @@ export const onRequestGet: PagesFunction = async (context) => {
     );
     return json({ quotes }, 300);
   });
-};
+}
+
+export const onRequestGet: PagesFunction = (context) => handleQuote(context.request, context);

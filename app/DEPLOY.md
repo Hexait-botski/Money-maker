@@ -24,19 +24,23 @@ Do repozytorium nie trafiają żadne Twoje dane ani hasła – klucze wpisujesz 
 
 ## 2. Cloudflare – strona i kursy
 
+Projekt typu **Worker** (Cloudflare tworzy go domyślnie). Konfiguracja jest w pliku `app/wrangler.jsonc`.
+
 1. Wejdź na <https://dash.cloudflare.com>, załóż konto.
-2. **Workers & Pages → Create → Pages → Connect to Git** i wybierz repozytorium `Money-maker`
-   (Cloudflare poprosi o dostęp do GitHuba – wystarczy to jedno repozytorium).
-3. Ustawienia budowania:
-   - **Framework preset:** None (albo Vite),
+2. **Workers & Pages → Create → Import a repository** i wybierz repozytorium `Money-maker`
+   (Cloudflare poprosi o dostęp do GitHuba – wystarczy to jedno repozytorium). Nazwa projektu: `money-maker`.
+3. Ustawienia budowania (przy tworzeniu albo później: projekt → **Settings → Build**):
+   - **Root directory (Path):** `app`,
    - **Build command:** `npm run build`,
-   - **Build output directory:** `dist`,
-   - **Root directory (advanced):** `app`.
-4. **Environment variables** (w tym samym oknie albo później w Settings → Variables and Secrets) – dodaj dwie:
+   - **Deploy command:** `npx wrangler deploy`.
+4. **Build variables** (Settings → Build → **Variables and secrets** dla budowania – nie mylić ze zmiennymi
+   Workera w Settings → Variables and Secrets): dodaj dwie zwykłe zmienne (typ Text):
    - `VITE_SUPABASE_URL` = Project URL z Supabase,
    - `VITE_SUPABASE_ANON_KEY` = klucz anon / publishable z Supabase.
-5. **Save and Deploy**. Po 1–2 minutach dostaniesz adres w stylu `https://money-money.pages.dev`.
-   (Zmiana zmiennych wymaga ponownego wdrożenia: Deployments → … → Retry deployment.)
+5. **Deployments → Retry build** (albo nowe wysłanie zmian do GitHuba). Po 1–2 minutach aplikacja działa pod adresem
+   w stylu `https://money-maker.TWOJA-NAZWA.workers.dev` (widoczny w Overview / Domains).
+
+(Projekt typu **Pages** też zadziała: root `app`, build `npm run build`, output `dist`, te same dwie zmienne.)
 
 ## 3. Pierwsze uruchomienie
 
@@ -56,7 +60,7 @@ Każda zmiana wysłana do repozytorium na GitHubie (gałąź `main`) wdraża si�
 ## Gdy coś nie działa
 
 - **„Aplikacja nie ma jeszcze połączenia z bazą”** – brakuje zmiennych `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`
-  w Cloudflare albo nie było ponownego wdrożenia po ich dodaniu.
+  w **Build variables** w Cloudflare albo nie było ponownego budowania po ich dodaniu.
 - **„Zły e-mail albo hasło”** – sprawdź użytkownika w Supabase (Authentication → Users), czy jest potwierdzony.
 - **Wszystkie pozycje z gwiazdką** – Yahoo nie odpowiada funkcji `/api/...` na Cloudflare. Otwórz w przeglądarce
-  `https://TWOJ-ADRES.pages.dev/api/quote?symbols=KO` i wyślij mi wynik.
+  `https://TWOJ-ADRES/api/quote?symbols=KO` i wyślij mi wynik.

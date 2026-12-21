@@ -2,13 +2,13 @@
 // -> { symbol, currency, points: [["2024-02-01", 58.2], ...] }  (dzienne zamknięcia, waluta bez pensów)
 import { cached, fetchChart, json, normalize, SYMBOL_RE } from './_yahoo';
 
-export const onRequestGet: PagesFunction = async (context) => {
-  const url = new URL(context.request.url);
+export async function handleHistory(request: Request, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+  const url = new URL(request.url);
   const symbol = url.searchParams.get('symbol') ?? '';
   const from = url.searchParams.get('from') ?? '';
   if (!SYMBOL_RE.test(symbol) || !/^\d{4}-\d{2}-\d{2}$/.test(from)) return json({ error: 'zły symbol albo data' }, 60);
 
-  return cached(context.request, context, 6 * 3600, async () => {
+  return cached(request, ctx, 6 * 3600, async () => {
     const p1 = Math.floor(Date.parse(from + 'T00:00:00Z') / 1000) - 10 * 86400;
     const p2 = Math.floor(Date.now() / 1000) + 86400;
     const r = await fetchChart(symbol, `period1=${p1}&period2=${p2}&interval=1d`);
@@ -27,4 +27,6 @@ export const onRequestGet: PagesFunction = async (context) => {
     }
     return json({ symbol, currency, points }, 6 * 3600);
   });
-};
+}
+
+export const onRequestGet: PagesFunction = (context) => handleHistory(context.request, context);
