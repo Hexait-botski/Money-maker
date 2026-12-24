@@ -5,6 +5,7 @@ import { usePortfolio } from './usePortfolio';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import { InstallButton, IosInstallHint } from './components/Install';
+import NavIcon from './components/NavIcon';
 // Import (z biblioteką do plików Excel) i Instrumenty ładują się dopiero po wejściu na ekran.
 const ImportPage = lazy(() => import('./pages/ImportPage'));
 const Instruments = lazy(() => import('./pages/Instruments'));
@@ -15,9 +16,9 @@ const Details = lazy(() => import('./pages/Details'));
 const ManualEntry = lazy(() => import('./pages/ManualEntry'));
 
 type Tab = 'dashboard' | 'details' | 'dividends' | 'analysis' | 'stock' | 'import' | 'manual' | 'instruments';
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'details', label: 'Szczegóły' },
+const TABS: { id: Tab; label: string; short?: string }[] = [
+  { id: 'dashboard', label: 'Dashboard', short: 'Start' },
+  { id: 'details', label: 'Szczegóły', short: 'Detale' },
   { id: 'dividends', label: 'Dywidendy' },
   { id: 'analysis', label: 'Analiza' },
   { id: 'stock', label: 'Spółka' },
@@ -131,8 +132,9 @@ export default function App() {
       </main>
       <nav className="bottom-nav">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id || (t.id === 'import' && isData(tab)) ? 'active' : ''} onClick={() => go(t.id)}>
-            {t.label}
+          <button key={t.id} className={tab === t.id || (t.id === 'import' && isData(tab)) ? 'active' : ''} onClick={() => go(t.id)} aria-label={t.label}>
+            <NavIcon id={t.id} />
+            <span>{t.short ?? t.label}</span>
           </button>
         ))}
       </nav>
